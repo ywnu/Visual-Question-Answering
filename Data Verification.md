@@ -97,9 +97,9 @@ python week12/prepare_eval_sample.py
 
 - عينة التقييم الثابتة: [CSV](week12/evaluation/evaluation_sample_100_checked.csv) و[JSON](week12/evaluation/evaluation_sample_100_checked.json)؛ **100** سجل، منها **68** قابل للإجابة و**32** غير قابل للإجابة.
 - المرجع التفصيلي لتجهيز العينة والتأكد من المسارات: [week12/README12.md](week12/README12.md). استخدمت ديم وجمانه نفس العينة في التقييم.
-- **نقطة مفتوحة وليست خطأً تم إصلاحه:** تقرير التشغيل الأصلي سجّل صفرًا من السجلات غير المتوقعة في عدد الإجابات، بينما تقرير الأسبوع 12 سجّل **سجلّين** في التدريب (وصفرًا في التحقق). لا يجوز استنتاج السبب من الأرقام وحدها؛ تتطلب المراجعة فحص تقريرَي التشغيل والسجلّين أو إعادة تنفيذ فحص `num_answers` على المدخلات نفسها.
+- **نقطة مفتوحة وليست خطأً تم إصلاحه:** تقرير التشغيل الأصلي سجّل صفرًا من السجلات غير المتوقعة في عدد الإجابات، بينما تقرير الأسبوع 12 سجّل **سجلّين** في التدريب (وصفرًا في التحقق). تبين من مقارنة السكربتين أن طريقة العد مختلفة: النسخة الأصلية تحسب كل عناصر الإجابة من نوع `dict` حتى لو كان نصها فارغًا، بينما سكربت الأسبوع 12 يستبعد النصوص الفارغة قبل حساب `num_answers`. هذا **يفسّر اختلاف منهج العد**، لكن تحديد السجلّين بالاسم والتحقق من مدخلاتهما يحتاج تشغيل [فاحص الاختلافات](week12/audit_answer_counts.py) على `data/train.json` الأصلي؛ لم يحدث ذلك خلال مراجعة التوثيق.
 - **قبل الدمج:** مراجعة ترخيص VizWiz وإخراج البيانات المشتقة المخزنة في `outputs/` و`week12/`؛ ملفات الصور الخام والأوزان لا تُرفع. يلزم اختبار التشغيل من نسخة مستودع نظيفة للتأكد من المسارات المحلية.
-- **حالة التنفيذ:** شغل العينة والتوثيق مثبت بملفات الفرع، لكن لا أدّعي إعادة تشغيل السكربتات أو حل اختلاف السجلّين أثناء هذه المراجعة.
+- **حالة التنفيذ:** شغل العينة والتوثيق مثبت بملفات الفرع، لكن لم أعد تشغيل السكربتات على البيانات الأصلية، ولم أحدّد هوية السجلّين. أضفت فاحصًا للقراءة فقط لاستخراج الفروقات؛ التفسير المنهجي مثبت من مقارنة الكود.
 
 ---
 
@@ -144,7 +144,7 @@ The script cleans required fields, invalid labels and duplicate or conflicting i
 | Records without answers | 0 | 0 |
 | Records with an unexpected answer count, original / Week 12 | 0 / 2 | 0 / 0 |
 
-Both reports record zero shared images and zero shared image–question pairs across splits. The cause of the two training exceptions in the Week 12 report is unresolved. The preparation plot `plots/questions_feature_correlation.png` pools both splits and uses five features, excluding character count and average word length. Image sharpness and brightness distributions also differed by class. Thumbnail sharpness is a proxy, and these observations do not establish predictive superiority. Keep answer-derived fields, including reference answers, answer type, agreement and annotator confidence, out of answerability model inputs.
+Both reports record zero shared images and zero shared image–question pairs across splits. Code review identified a counting-rule difference: the original `parse_answers()` counts all answer dictionaries including blank text, while Week 12 discards blank answer texts before computing `num_answers`. This explains why the counts **can** differ; the two affected raw records have not been identified without running [the read-only audit](week12/audit_answer_counts.py) against the original `train.json`. The preparation plot `plots/questions_feature_correlation.png` pools both splits and uses five features, excluding character count and average word length. Image sharpness and brightness distributions also differed by class. Thumbnail sharpness is a proxy, and these observations do not establish predictive superiority. Keep answer-derived fields, including reference answers, answer type, agreement and annotator confidence, out of answerability model inputs.
 
 ## 3. Prepare the Week 12 evaluation sample
 
@@ -182,6 +182,6 @@ Bilingual speech input and spoken answers are required. Test Arabic and English 
 ## 6. Week 15 data handoff / unresolved checks
 
 - The fixed [100-case CSV](week12/evaluation/evaluation_sample_100_checked.csv) and [JSON](week12/evaluation/evaluation_sample_100_checked.json) are already prepared and used for model evaluation (68 answerable, 32 unanswerable). Do not resample them before the final report.
-- Training anomaly: original data-preparation report recorded **0** unexpected answer-count records; the Week 12 report recorded **2** training records and **0** validation records. This discrepancy remains **unresolved**; determine the IDs and cause by inspecting both logs and input records or rerunning the relevant validation, rather than asserting it is fixed.
+- Training anomaly: original data-preparation report recorded **0** unexpected answer-count records; the Week 12 report recorded **2** training records and **0** validation records. Comparison of the two source functions **identified a change in counting criteria**: the earlier script counts answer dictionaries even when their text is blank; the Week 12 script filters out blank answer texts. This is a plausible direct explanation for the reported 0-vs-2 discrepancy, but the exact two records and their raw inputs remain **unverified**. Run [the read-only audit script](week12/audit_answer_counts.py) on the original `data/train.json` to list their image filenames and counts.
 - Review dataset redistribution terms and any derived data stored in the repository before merging into `main`; record the versions and paths used by the team.
 - This documentation update does **not** rerun image checks, resolve the two records, or verify final integrated application behavior.
