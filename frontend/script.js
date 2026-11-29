@@ -512,14 +512,13 @@ form.addEventListener("submit", async event => {
             body: formData
         });
 
-        const data = await response.json();
+       if (!response.ok) {
+    const error = new Error("API request failed");
+    error.status = response.status;
+    throw error;
+}
 
-        if (!response.ok) {
-            throw new Error(
-                data.detail ||
-                `Server error: ${response.status}`
-            );
-        }
+const data = await response.json();
 
         if (typeof data.answer !== "string") {
             throw new Error("Invalid answer received.");
@@ -551,11 +550,34 @@ form.addEventListener("submit", async event => {
     } catch (error) {
         console.error("Backend connection error:", error);
 
-        const errorMessage =
-            currentLanguage === "ar"
-                ? "تعذر الحصول على الإجابة. تأكدي أن السيرفر يعمل وحاولي مرة أخرى."
-                : "Unable to get an answer. Make sure the backend is running and try again.";
+       const isArabic = currentLanguage === "ar";
+let errorMessage;
 
+switch (error.status) {
+    case 400:
+    case 422:
+        errorMessage = isArabic
+            ? "الصورة أو السؤال غير صالح. يرجى التحقق والمحاولة مرة أخرى."
+            : "Invalid image or question. Please check and try again.";
+        break;
+
+    case 503:
+        errorMessage = isArabic
+            ? "النموذج غير جاهز حاليًا. يرجى المحاولة لاحقًا."
+            : "The model is not ready. Please try again later.";
+        break;
+
+    case 500:
+        errorMessage = isArabic
+            ? "حدث خطأ داخلي في الخادم."
+            : "An internal server error occurred.";
+        break;
+
+    default:
+        errorMessage = isArabic
+            ? "تعذر الحصول على الإجابة. يرجى المحاولة مرة أخرى."
+            : "Unable to get an answer. Please try again.";
+}
         answer.textContent = errorMessage;
         answer.lang = currentLanguage;
         answer.dir = currentLanguage === "ar" ? "rtl" : "ltr";
@@ -677,6 +699,7 @@ if (!SpeechRecognition) {
     };
 
     recognition.onerror = event => {
+    console.error("Speech recognition error:", event.error, event.message);
         const messages = {
             "not-allowed": t("voiceDenied"),
             "no-speech": t("noSpeech"),
