@@ -1,761 +1,855 @@
-
 "use strict";
-
-// ========================================
-// BASIR - Frontend JavaScript
-// ========================================
-
-// Elements
-const imageInput = document.getElementById("image");
-const previewArea = document.getElementById("previewArea");
-const preview = document.getElementById("preview");
-const imageName = document.getElementById("imageName");
-
-const form = document.getElementById("vqaForm");
-const questionInput = document.getElementById("question");
-const submitButton = document.getElementById("askButton");
-
-const answer = document.getElementById("answer");
-const answerActions = document.getElementById("answerActions");
-const readAnswerBtn = document.getElementById("readAnswerBtn");
-const stopReadingBtn = document.getElementById("stopReadingBtn");
-const anotherQuestionBtn = document.getElementById("anotherQuestionBtn");
-const statusMessage = document.getElementById("statusMessage");
-
-const openCameraBtn = document.getElementById("openCameraBtn");
-const cameraArea = document.getElementById("cameraArea");
-const cameraVideo = document.getElementById("cameraVideo");
-const capturePhotoBtn = document.getElementById("capturePhotoBtn");
-const closeCameraBtn = document.getElementById("closeCameraBtn");
-
-const voiceButton = document.getElementById("voiceButton");
-const voiceButtonText = document.getElementById("voiceButtonText");
-const voiceStatus = document.getElementById("voiceStatus");
-
-const languageToggle = document.getElementById("languageToggle");
-
-// State
-let selectedImage = null;
-let previewUrl = null;
-let cameraStream = null;
-let recognition = null;
-let isListening = false;
-let currentLanguage = "en";
-let answerIsDemo = false;
-let isSpeaking = false;
-
-const speechSupported = "speechSynthesis" in window;
-const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-// ========================================
-// Translations
-// ========================================
-
-const translations = {
-    en: {
-        pageTitle: "Basir | Visual Question Answering",
-        skip: "Skip to main content",
-        home: "Basir Home",
-        subtitle: "Visual Question Answering",
-        description:
-            "Upload or capture an image, enter a question, and receive an answer about its visual content.",
-        workspace: "Image Question Answering",
-        chooseImage: "Choose an Image",
-        upload: "Upload Image",
-        takePhoto: "Take Photo",
-        imageHelp: "Select a JPG or PNG image, or use your device camera.",
-        cameraPreview: "Live camera preview",
-        capture: "Capture Photo",
-        cancel: "Cancel",
-        questionLabel: "Enter Your Question",
-        questionPlaceholder: "Type your question about the image.",
-        voice: "Ask by Voice",
-        stopVoice: "Stop Listening",
-        voiceHelp: "You can speak your question in English.",
-        submit: "Submit Question",
-        answerTitle: "Answer",
-        answerPlaceholder: "The answer will be displayed here.",
-        read: "Read Answer",
-        stopRead: "Stop Reading",
-        another: "Ask Another Question",
-        team: "Project Team",
-        selected: "Selected image: ",
-        invalidType: "Please select a JPG or PNG image.",
-        invalidAnswer: "Invalid image format.",
-        imageSelected: "Image selected.",
-        cameraUnavailable: "Camera access is unavailable. Please use localhost or HTTPS.",
-        cameraReady: "Camera is ready.",
-        cameraError: "Unable to start the camera.",
-        cameraDenied: "Camera permission was denied.",
-        cameraMissing: "No camera was found.",
-        cameraNotReady: "Camera is not ready.",
-        captureError: "Unable to capture the image.",
-        photoSaved: "Photo captured successfully.",
-        cameraClosed: "Camera closed.",
-        noImage: "Please select an image before submitting.",
-        noImageNotice: "Please upload or capture an image first.",
-        processing: "Processing your question...",
-        processingNotice: "Processing your question.",
-        demo:
-            "Your image and question have been received. This is a demonstration. The question answering service is not connected yet.",
-        demoNotice: "Answer ready. ",
-        playbackUnavailable: "Speech playback is not supported.",
-        playbackError: "Speech playback could not be completed.",
-        newQuestion: "Enter a new question. The selected image is retained.",
-        voiceUnsupported: "Voice input is not supported in this browser. Please type your question instead.",
-        listening: "Listening. Please speak your question.",
-        voiceCaptured: "Question captured. Review it before submitting.",
-        voiceCapturedNotice: "Question captured successfully.",
-        voiceDenied: "Microphone permission was denied.",
-        noSpeech: "No speech was detected. Please try again.",
-        noMicrophone: "No microphone was found.",
-        voiceNetwork: "Speech recognition is unavailable.",
-        voiceError: "Voice input could not be completed.",
-        voiceEnded: "Listening ended. You can try again.",
-        voiceStartError: "Unable to start voice input."
+(() => {
+  const $ = (id) => document.getElementById(id),
+    storageKey = "basir.preferences.v1";
+  const defaults = {
+    language: "ar",
+    voice: "female",
+    speed: 1,
+    autoRead: false,
+    guidance: true,
+    screenReader: false,
+    contrast: false,
+    motion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    fontSize: 1,
+    onboarded: false,
+  };
+  let prefs = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (saved && typeof saved === "object") {
+      for (const k of Object.keys(defaults))
+        if (typeof saved[k] === typeof defaults[k]) prefs[k] = saved[k];
+    }
+  } catch {}
+  prefs.language = ["ar", "en"].includes(prefs.language)
+    ? prefs.language
+    : "ar";
+  prefs.voice = ["female", "male"].includes(prefs.voice)
+    ? prefs.voice
+    : "female";
+  prefs.speed = Math.min(1.2, Math.max(0.7, prefs.speed));
+  prefs.fontSize = [1, 1.15, 1.3].includes(prefs.fontSize) ? prefs.fontSize : 1;
+  const state = {
+    image: null,
+    imageUrl: null,
+    imageRevision: 0,
+    request: null,
+    requestId: 0,
+    baseState: "idle",
+    speaking: false,
+    listening: false,
+    recognition: null,
+    camera: null,
+    cameraToken: 0,
+    history: [],
+    answer: null,
+    health: null,
+    statusKey: null,
+    statusError: false,
+    returnFocus: null,
+    healthTimer: 0,
+  };
+  const t = (key) => window.BASIR_I18N[prefs.language][key] || key;
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(prefs));
+    } catch {
+      notify("storageUnavailable", { speak: false });
+    }
+  }
+  function setState(next) {
+    state.baseState = next;
+    renderState();
+  }
+  function renderState() {
+    const value = state.listening
+      ? "listening"
+      : state.speaking
+        ? "speaking"
+        : state.baseState;
+    $("voiceCard").dataset.state = value;
+    $("stateBadge").textContent = t(value);
+    $("voiceButton").setAttribute("aria-pressed", String(state.listening));
+    $("voiceButton").setAttribute(
+      "aria-label",
+      t(state.listening ? "stopListening" : "askVoice"),
+    );
+    $("voiceHint").textContent = t(
+      state.listening ? "listening" : "tapToSpeak",
+    );
+    $("voiceButton").disabled = state.baseState === "processing";
+  }
+  const speech = new BasirSpeech({
+    getPrefs: () => prefs,
+    onState: (value) => {
+      state.speaking = value;
+      renderState();
     },
-    ar: {
-        pageTitle: "بصير | الإجابة عن الأسئلة البصرية",
-        skip: "تجاوز إلى المحتوى الرئيسي",
-        home: "الصفحة الرئيسية لبصير",
-        subtitle: "الإجابة عن الأسئلة البصرية",
-        description:
-            "ارفع صورة أو التقط صورة بالكاميرا، ثم اكتب سؤالًا واحصل على إجابة عن محتواها.",
-        workspace: "اسأل عن محتوى الصورة",
-        chooseImage: "اختر صورة",
-        upload: "رفع صورة",
-        takePhoto: "التقاط صورة",
-        imageHelp: "اختر صورة بصيغة JPG أو PNG، أو استخدم كاميرا جهازك.",
-        cameraPreview: "معاينة الكاميرا المباشرة",
-        capture: "التقاط الصورة",
-        cancel: "إلغاء",
-        questionLabel: "اكتب سؤالك",
-        questionPlaceholder: "اكتب سؤالك عن الصورة هنا.",
-        voice: "اسأل بصوتك",
-        stopVoice: "إيقاف الاستماع",
-        voiceHelp: "يمكنك طرح سؤالك صوتيًا بالعربية.",
-        submit: "إرسال السؤال",
-        answerTitle: "الإجابة",
-        answerPlaceholder: "ستظهر الإجابة هنا.",
-        read: "قراءة الإجابة",
-        stopRead: "إيقاف القراءة",
-        another: "طرح سؤال آخر",
-        team: "فريق المشروع",
-        selected: "الصورة المحددة: ",
-        invalidType: "يرجى اختيار صورة بصيغة JPG أو PNG.",
-        invalidAnswer: "صيغة الصورة غير مدعومة.",
-        imageSelected: "تم اختيار الصورة.",
-        cameraUnavailable: "الكاميرا غير متاحة. افتح الموقع باستخدام localhost أو HTTPS.",
-        cameraReady: "الكاميرا جاهزة.",
-        cameraError: "تعذر تشغيل الكاميرا.",
-        cameraDenied: "تم رفض إذن استخدام الكاميرا.",
-        cameraMissing: "لم يتم العثور على كاميرا.",
-        cameraNotReady: "الكاميرا غير جاهزة.",
-        captureError: "تعذر التقاط الصورة.",
-        photoSaved: "تم التقاط الصورة بنجاح.",
-        cameraClosed: "تم إغلاق الكاميرا.",
-        noImage: "يرجى اختيار صورة قبل إرسال السؤال.",
-        noImageNotice: "ارفع صورة أو التقط صورة أولًا.",
-        processing: "جارٍ معالجة السؤال...",
-        processingNotice: "جارٍ معالجة السؤال.",
-        demo:
-            "تم استلام الصورة والسؤال. هذه إجابة تجريبية، ولم يتم ربط خدمة الإجابة عن الأسئلة بعد.",
-        demoNotice: "الإجابة جاهزة. ",
-        playbackUnavailable: "القراءة الصوتية غير مدعومة في هذا المتصفح.",
-        playbackError: "تعذرت قراءة الإجابة صوتيًا.",
-        newQuestion: "اكتب سؤالًا جديدًا. ستبقى الصورة المحددة.",
-        voiceUnsupported: "الإدخال الصوتي غير مدعوم في هذا المتصفح. يمكنك كتابة سؤالك.",
-        listening: "جارٍ الاستماع. تفضل بطرح سؤالك.",
-        voiceCaptured: "تم تسجيل السؤال. راجعه قبل الإرسال.",
-        voiceCapturedNotice: "تم تسجيل السؤال بنجاح.",
-        voiceDenied: "تم رفض إذن استخدام الميكروفون.",
-        noSpeech: "لم يتم اكتشاف كلام. حاول مرة أخرى.",
-        noMicrophone: "لم يتم العثور على ميكروفون.",
-        voiceNetwork: "خدمة التعرف على الصوت غير متاحة.",
-        voiceError: "تعذر إكمال الإدخال الصوتي.",
-        voiceEnded: "انتهى الاستماع. يمكنك المحاولة مجددًا.",
-        voiceStartError: "تعذر بدء الإدخال الصوتي."
-    }
-};
-
-function t(key) {
-    return translations[currentLanguage][key];
-}
-
-function setText(selector, value) {
-    const element = document.querySelector(selector);
-    if (element) element.textContent = value;
-}
-
-function announce(message) {
-    if (!statusMessage) return;
-
-    statusMessage.textContent = "";
+    onLevel: (value) =>
+      $("voiceCard").style.setProperty("--audio-level", String(value)),
+    onNotice: (key) => {
+      if ($("welcomeDialog").open) $("welcomeAudioStatus").textContent = t(key);
+      else if (state.statusKey) {
+        $("voiceProvider").textContent = t(key);
+        announce(t(state.statusKey), state.statusError);
+      } else notify(key, { speak: false });
+    },
+  });
+  function announce(message, error = false) {
+    const target = $(error ? "liveError" : "liveStatus");
+    $("liveStatus").textContent = "";
+    $("liveError").textContent = "";
     requestAnimationFrame(() => {
-        statusMessage.textContent = message;
+      target.textContent = message;
     });
-}
-
-// ========================================
-// Language Switching
-// ========================================
-
-function applyLanguage(language) {
-    currentLanguage = language === "ar" ? "ar" : "en";
-
-    document.documentElement.lang = currentLanguage;
-    document.documentElement.dir =
-        currentLanguage === "ar" ? "rtl" : "ltr";
-
-    document.title = t("pageTitle");
-
-    setText(".skip-link", t("skip"));
-    setText(".logo small", t("subtitle"));
-    setText(".hero-subtitle", t("subtitle"));
-    setText(".hero-description", t("description"));
-    setText("#workspace-title", t("workspace"));
-    setText(".image-fieldset legend", t("chooseImage"));
-    setText(".image-option label[for='image']", "▧ " + t("upload"));
-    setText("#openCameraBtn", "◎ " + t("takePhoto"));
-    setText("#imageHelp", t("imageHelp"));
-    setText("#capturePhotoBtn", t("capture"));
-    setText("#closeCameraBtn", t("cancel"));
-    setText("label[for='question']", t("questionLabel"));
-    setText("#askButton", t("submit"));
-    setText("#answer-title", t("answerTitle"));
-    setText("#readAnswerBtn", t("read"));
-    setText("#stopReadingBtn", t("stopRead"));
-    setText("#anotherQuestionBtn", t("another"));
-    setText("#team-title", t("team"));
-
-    const logo = document.querySelector(".logo");
-    if (logo) logo.setAttribute("aria-label", t("home"));
-
-    cameraVideo.setAttribute("aria-label", t("cameraPreview"));
-
-    questionInput.placeholder = t("questionPlaceholder");
-
-    languageToggle.textContent =
-        currentLanguage === "ar" ? "English" : "العربية";
-
-    languageToggle.setAttribute(
-        "aria-label",
-        currentLanguage === "ar"
-            ? "Switch to English"
-            : "التبديل إلى العربية"
+  }
+  function notify(key, { error = false, speak = true, persist = true } = {}) {
+    state.statusKey = key;
+    state.statusError = error;
+    $("statusMessage").textContent = t(key);
+    $("statusBox").hidden = !persist;
+    $("statusBox").classList.toggle("error", error);
+    $("retryHealth").hidden = ![
+      "backendUnavailable",
+      "modelNotReady",
+      "requestFailed",
+      "timeout",
+    ].includes(key);
+    if (error) setState("error");
+    if (prefs.screenReader || !prefs.guidance || !speak)
+      announce(t(key), error);
+    if (speak && !state.listening) speech.speak(t(key));
+  }
+  function applyLanguage() {
+    document.documentElement.lang = prefs.language;
+    document.documentElement.dir = prefs.language === "ar" ? "rtl" : "ltr";
+    document.title =
+      prefs.language === "ar"
+        ? "Basir | بصير — مساعدك البصري"
+        : "Basir | Your visual companion";
+    document
+      .querySelectorAll("[data-i18n]")
+      .forEach((el) => (el.textContent = t(el.dataset.i18n)));
+    document
+      .querySelectorAll("[data-label]")
+      .forEach((el) => el.setAttribute("aria-label", t(el.dataset.label)));
+    document
+      .querySelectorAll("[data-placeholder]")
+      .forEach((el) => (el.placeholder = t(el.dataset.placeholder)));
+    $("languageToggle").innerHTML =
+      prefs.language === "ar"
+        ? 'English <svg class="icon"><use href="#i-globe"/></svg>'
+        : 'العربية <svg class="icon"><use href="#i-globe"/></svg>';
+    $("languageToggle").lang = prefs.language === "ar" ? "en" : "ar";
+    $("languageToggle").setAttribute(
+      "aria-label",
+      prefs.language === "ar" ? "Switch to English" : "التبديل إلى العربية",
     );
-
-    languageToggle.lang =
-        currentLanguage === "ar" ? "en" : "ar";
-
-    languageToggle.dir =
-        currentLanguage === "ar" ? "ltr" : "rtl";
-
-    if (selectedImage) {
-        imageName.textContent = t("selected") + selectedImage.name;
+    $("preview").alt = t("imagePreview");
+    if (state.statusKey) $("statusMessage").textContent = t(state.statusKey);
+    renderState();
+    renderHealth();
+    renderHistory();
+    updateVoiceProvider();
+  }
+  function applyPrefs() {
+    document.body.classList.toggle("high-contrast", prefs.contrast);
+    document.body.classList.toggle("no-motion", prefs.motion);
+    document.documentElement.style.setProperty("--scale", prefs.fontSize);
+    document.querySelectorAll("[data-pref]").forEach((el) => {
+      const v = prefs[el.dataset.pref];
+      if (el.type === "checkbox") el.checked = v;
+      else el.value = String(v);
+    });
+    $("speedValue").textContent = prefs.speed + "×";
+    $("welcomeSpeedValue").textContent = prefs.speed + "×";
+    $("autoRead").disabled = $("welcomeAutoRead").disabled = prefs.screenReader;
+    $("guidance").disabled = prefs.screenReader;
+    applyLanguage();
+  }
+  function updateVoiceProvider() {
+    const natural =
+      speech.voiceAvailability[prefs.language + "_" + prefs.voice];
+    $("voiceProvider").textContent = t(
+      natural ? "elevenVoice" : "browserVoice",
+    );
+  }
+  function stopRecognition() {
+    if (state.recognition) {
+      const rec = state.recognition;
+      state.recognition = null;
+      rec.abort();
     }
-
-    if (answerIsDemo) {
-        answer.textContent = t("demo");
-    } else if (
-        !answerActions.hidden &&
-        answer.textContent.trim()
-    ) {
-        // Keep any actual answer text unchanged.
-    } else {
-        answer.textContent = t("answerPlaceholder");
+    state.listening = false;
+    renderState();
+  }
+  function changePreference(key, value) {
+    if (
+      key === "language" ||
+      key === "voice" ||
+      key === "speed" ||
+      key === "screenReader" ||
+      key === "guidance" ||
+      key === "autoRead"
+    )
+      speech.stop();
+    if (key === "language" || key === "screenReader") stopRecognition();
+    prefs[key] = value;
+    if (key === "screenReader" && value) {
+      prefs.autoRead = false;
+      prefs.guidance = false;
     }
-
-    answer.lang = currentLanguage;
-    answer.dir = currentLanguage === "ar" ? "rtl" : "ltr";
-
-    if (!SpeechRecognition) {
-        voiceStatus.textContent = t("voiceUnsupported");
-    } else if (isListening) {
-        voiceStatus.textContent = t("listening");
-    } else {
-        voiceStatus.textContent = t("voiceHelp");
+    applyPrefs();
+    save();
+  }
+  document
+    .querySelectorAll("[data-pref]")
+    .forEach((el) =>
+      el.addEventListener("change", () =>
+        changePreference(
+          el.dataset.pref,
+          el.type === "checkbox"
+            ? el.checked
+            : el.type === "range" || el.dataset.pref === "fontSize"
+              ? Number(el.value)
+              : el.value,
+        ),
+      ),
+    );
+  $("languageToggle").addEventListener("click", () =>
+    changePreference("language", prefs.language === "ar" ? "en" : "ar"),
+  );
+  function showWelcome() {
+    closeSettings();
+    speech.stop();
+    $("welcomeAudioStatus").textContent = "";
+    $("welcomeDialog").showModal();
+    $("welcomeLanguage").focus();
+  }
+  function completeWelcome() {
+    speech.stop();
+    prefs.onboarded = true;
+    save();
+    $("welcomeDialog").close();
+    $("uploadButton").focus();
+  }
+  $("startButton").addEventListener("click", completeWelcome);
+  $("welcomeDialog").addEventListener("cancel", () => {
+    prefs.onboarded = true;
+    save();
+    speech.stop();
+  });
+  $("restartWelcome").addEventListener("click", showWelcome);
+  $("enableAudio").addEventListener("click", async () => {
+    stopRecognition();
+    const ok = await speech.speak(t("welcomeSpeech"), { manual: true });
+    if (ok) $("welcomeAudioStatus").textContent = t("audioReady");
+  });
+  for (const id of ["previewVoice", "welcomePreview"])
+    $(id).addEventListener("click", () => {
+      stopRecognition();
+      speech.speak(t("voiceSample"), { manual: true });
+    });
+  $("stopAudio").addEventListener("click", () => {
+    speech.stop(true);
+    stopRecognition();
+  });
+  function showHelp() {
+    speech.stop();
+    stopRecognition();
+    $("helpDialog").showModal();
+  }
+  $("instructions").addEventListener("click", showHelp);
+  $("helpButton").addEventListener("click", showHelp);
+  $("closeHelp").addEventListener("click", () => $("helpDialog").close());
+  $("helpDialog").addEventListener("close", () => speech.stop());
+  $("readInstructions").addEventListener("click", () =>
+    speech.speak([t("help1"), t("help2"), t("help3")].join(" "), {
+      manual: true,
+    }),
+  );
+  function openSettings() {
+    if (innerWidth > 1100) return;
+    state.returnFocus = document.activeElement;
+    $("settingsPanel").classList.add("open");
+    $("settingsPanel").setAttribute("role", "dialog");
+    $("settingsPanel").setAttribute("aria-modal", "true");
+    $("settingsBackdrop").hidden = false;
+    $("openSettings").setAttribute("aria-expanded", "true");
+    $("main").inert = true;
+    document.querySelector(".topbar").inert = true;
+    document.body.style.overflow = "hidden";
+    $("closeSettings").focus();
+  }
+  function closeSettings() {
+    if (!$("settingsPanel").classList.contains("open")) return;
+    $("settingsPanel").classList.remove("open");
+    $("settingsPanel").removeAttribute("role");
+    $("settingsPanel").removeAttribute("aria-modal");
+    $("settingsBackdrop").hidden = true;
+    $("openSettings").setAttribute("aria-expanded", "false");
+    $("main").inert = false;
+    document.querySelector(".topbar").inert = false;
+    document.body.style.overflow = "";
+    state.returnFocus?.focus();
+  }
+  $("openSettings").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  $("settingsBackdrop").addEventListener("click", closeSettings);
+  window.addEventListener("resize", () => {
+    if (innerWidth > 1100) closeSettings();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      speech.stop();
+      stopRecognition();
+      closeSettings();
     }
-
-    updateVoiceButton(isListening);
-
-    if (recognition) {
-        recognition.lang =
-            currentLanguage === "ar" ? "ar-SA" : "en-US";
+    if (event.key === "Tab" && $("settingsPanel").classList.contains("open")) {
+      const items = [
+        ...$("settingsPanel").querySelectorAll(
+          "button:not(:disabled),select,input:not(:disabled),a",
+        ),
+      ].filter((el) => el.getClientRects().length);
+      const first = items[0],
+        last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-
-    if (isSpeaking) stopReading();
-}
-
-languageToggle.addEventListener("click", () => {
-    applyLanguage(currentLanguage === "en" ? "ar" : "en");
-});
-
-// ========================================
-// Answer Functions
-// ========================================
-
-function stopReading() {
-    if (speechSupported) {
-        window.speechSynthesis.cancel();
-    }
-
-    isSpeaking = false;
-    stopReadingBtn.hidden = true;
-    readAnswerBtn.hidden = false;
-}
-
-function resetAnswer() {
-    stopReading();
-    answer.textContent = t("answerPlaceholder");
-    answer.lang = currentLanguage;
-    answerActions.hidden = true;
-    answerIsDemo = false;
-}
-
-// ========================================
-// Image Upload
-// ========================================
-
-function handleImage(file) {
+  });
+  function invalidateRequest() {
+    state.requestId++;
+    state.request?.abort();
+    state.request = null;
+    $("askButton").disabled = false;
+    $("vqaForm").removeAttribute("aria-busy");
+  }
+  function clearAnswer() {
+    state.answer = null;
+    $("answer").hidden = true;
+    $("answer").textContent = "";
+    $("answerEmpty").hidden = false;
+    $("answerActions").hidden = true;
+    $("answerMeta").textContent = "";
+  }
+  async function handleImage(file, captured = false) {
     if (!file) return;
-
-    const allowedTypes = ["image/jpeg", "image/png"];
-
-    if (!allowedTypes.includes(file.type)) {
-        announce(t("invalidType"));
-        answer.textContent = t("invalidAnswer");
-        imageInput.value = "";
-        return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      notify("invalidImage", { error: true });
+      return;
     }
-
-    if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
+    if (file.size > 10 * 1024 * 1024) {
+      notify("imageTooLarge", { error: true });
+      return;
     }
-
-    selectedImage = file;
-    previewUrl = URL.createObjectURL(file);
-
-    preview.src = previewUrl;
-    previewArea.hidden = false;
-    imageName.textContent = t("selected") + file.name;
-
-    resetAnswer();
-    announce(t("imageSelected"));
-}
-
-imageInput.addEventListener("change", () => {
-    handleImage(imageInput.files[0]);
-});
-
-// ========================================
-// Camera
-// ========================================
-
-function stopCamera() {
-    if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
-        cameraStream = null;
-    }
-
-    cameraVideo.srcObject = null;
-    cameraArea.hidden = true;
-}
-
-async function openCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-        announce(t("cameraUnavailable"));
-        alert(t("cameraUnavailable"));
-        return;
-    }
-
-    openCameraBtn.disabled = true;
-
+    const revision = ++state.imageRevision;
+    const url = URL.createObjectURL(file);
+    const probe = new Image();
     try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-                facingMode: { ideal: "environment" }
-            }
-        });
-
-        cameraVideo.srcObject = cameraStream;
-        cameraArea.hidden = false;
-
-        await cameraVideo.play();
-
-        announce(t("cameraReady"));
-        capturePhotoBtn.focus();
-
-    } catch (error) {
-        stopCamera();
-
-        let message = t("cameraError");
-
-        if (error.name === "NotAllowedError") {
-            message = t("cameraDenied");
-        } else if (error.name === "NotFoundError") {
-            message = t("cameraMissing");
-        }
-
-        announce(message);
-        alert(message);
-
-    } finally {
-        openCameraBtn.disabled = false;
+      probe.src = url;
+      await probe.decode();
+      if (probe.naturalWidth * probe.naturalHeight > 20_000_000)
+        throw new Error("pixels");
+    } catch {
+      URL.revokeObjectURL(url);
+      notify("invalidImage", { error: true });
+      return;
     }
-}
-
-function capturePhoto() {
-    if (!cameraStream || !cameraVideo.videoWidth) {
-        announce(t("cameraNotReady"));
-        return;
+    if (revision !== state.imageRevision) {
+      URL.revokeObjectURL(url);
+      return;
     }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = cameraVideo.videoWidth;
-    canvas.height = cameraVideo.videoHeight;
-
-    const context = canvas.getContext("2d");
-
-    if (!context) {
-        announce(t("captureError"));
-        return;
-    }
-
-    context.drawImage(
-        cameraVideo,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
-
-    canvas.toBlob(blob => {
-        if (!blob) {
-            announce(t("captureError"));
-            return;
-        }
-
-        const photo = new File(
-            [blob],
-            "basir-camera-photo.jpg",
-            { type: "image/jpeg" }
-        );
-
-        handleImage(photo);
-        stopCamera();
-
-        announce(t("photoSaved"));
-        questionInput.focus();
-
-    }, "image/jpeg", 0.9);
-}
-
-openCameraBtn.addEventListener("click", openCamera);
-capturePhotoBtn.addEventListener("click", capturePhoto);
-
-closeCameraBtn.addEventListener("click", () => {
-    stopCamera();
-    announce(t("cameraClosed"));
-    openCameraBtn.focus();
-});
-
-// ========================================
-// Submit Question
-// ========================================
-
-// ========================================
-// Submit Question - Real Backend Integration
-// ========================================
-
-const API_URL = "http://127.0.0.1:8000/ask";
-
-form.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    if (!selectedImage) {
-        answer.textContent = t("noImage");
-        announce(t("noImageNotice"));
-        imageInput.focus();
-        return;
-    }
-
-    if (!form.reportValidity()) return;
-
-    const question = questionInput.value.trim();
-
-    if (!question) {
-        questionInput.focus();
-        return;
-    }
-
-    stopReading();
-
-    submitButton.disabled = true;
-    answerActions.hidden = true;
-    answerIsDemo = false;
-
-    answer.textContent = t("processing");
-    announce(t("processingNotice"));
-
-    const formData = new FormData();
-
-    formData.append("image", selectedImage);
-    formData.append("question", question);
-
-    try {
-        const response = await fetch(API_URL, {
-            method: "POST",
-            body: formData
-        });
-
-       if (!response.ok) {
-    const error = new Error("API request failed");
-    error.status = response.status;
-    throw error;
-}
-
-const data = await response.json();
-
-        if (typeof data.answer !== "string") {
-            throw new Error("Invalid answer received.");
-        }
-
-        const realAnswer = data.answer.trim();
-
-        if (!realAnswer) {
-            throw new Error("The model returned an empty answer.");
-        }
-
-        answer.textContent = realAnswer;
-
-        // BLIP currently generates English answers.
-        answer.lang = "en";
-        answer.dir = "ltr";
-
-        answerActions.hidden = false;
-
-        if (!speechSupported) {
-            readAnswerBtn.disabled = true;
-            readAnswerBtn.title = t("playbackUnavailable");
-        } else {
-            readAnswerBtn.disabled = false;
-        }
-
-        announce(t("demoNotice") + realAnswer);
-
-    } catch (error) {
-        console.error("Backend connection error:", error);
-
-       const isArabic = currentLanguage === "ar";
-let errorMessage;
-
-switch (error.status) {
-    case 400:
-    case 422:
-        errorMessage = isArabic
-            ? "الصورة أو السؤال غير صالح. يرجى التحقق والمحاولة مرة أخرى."
-            : "Invalid image or question. Please check and try again.";
-        break;
-
-    case 503:
-        errorMessage = isArabic
-            ? "النموذج غير جاهز حاليًا. يرجى المحاولة لاحقًا."
-            : "The model is not ready. Please try again later.";
-        break;
-
-    case 500:
-        errorMessage = isArabic
-            ? "حدث خطأ داخلي في الخادم."
-            : "An internal server error occurred.";
-        break;
-
-    default:
-        errorMessage = isArabic
-            ? "تعذر الحصول على الإجابة. يرجى المحاولة مرة أخرى."
-            : "Unable to get an answer. Please try again.";
-}
-        answer.textContent = errorMessage;
-        answer.lang = currentLanguage;
-        answer.dir = currentLanguage === "ar" ? "rtl" : "ltr";
-
-        answerActions.hidden = true;
-        announce(errorMessage);
-
-    } finally {
-        submitButton.disabled = false;
-    }
-});
-
-// ========================================
-// Text-to-Speech
-// ========================================
-
-readAnswerBtn.addEventListener("click", () => {
-    if (!speechSupported) {
-        announce(t("playbackUnavailable"));
-        return;
-    }
-
-    stopReading();
-
-    const utterance = new SpeechSynthesisUtterance(
-        answer.textContent
-    );
-
-    utterance.lang =
-        answer.lang === "ar" ? "ar-SA" : "en-US";
-
-    utterance.rate = 0.9;
-    utterance.pitch = 1;
-
-    utterance.onstart = () => {
-        isSpeaking = true;
-    };
-
-    utterance.onend = () => {
-        isSpeaking = false;
-        stopReadingBtn.hidden = true;
-        readAnswerBtn.hidden = false;
-    };
-
-    utterance.onerror = event => {
-        isSpeaking = false;
-        stopReadingBtn.hidden = true;
-        readAnswerBtn.hidden = false;
-
-        if (event.error !== "canceled") {
-            announce(t("playbackError"));
-        }
-    };
-
-    readAnswerBtn.hidden = true;
-    stopReadingBtn.hidden = false;
-
-    window.speechSynthesis.speak(utterance);
-});
-
-stopReadingBtn.addEventListener("click", () => {
-    stopReading();
-    readAnswerBtn.focus();
-});
-
-// ========================================
-// Ask Another Question
-// ========================================
-
-anotherQuestionBtn.addEventListener("click", () => {
-    questionInput.value = "";
-    resetAnswer();
-    announce(t("newQuestion"));
-    questionInput.focus();
-});
-
-// ========================================
-// Voice Input - Speech-to-Text
-// ========================================
-
-function updateVoiceButton(listening) {
-    isListening = listening;
-
-    voiceButton.classList.toggle("is-listening", listening);
-    voiceButton.setAttribute(
-        "aria-pressed",
-        String(listening)
-    );
-
-    voiceButtonText.textContent =
-        listening ? t("stopVoice") : t("voice");
-}
-
-if (!SpeechRecognition) {
-    voiceButton.disabled = true;
-    voiceStatus.textContent = t("voiceUnsupported");
-
-} else {
-    recognition = new SpeechRecognition();
-
-    recognition.lang = "en-US";
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-        updateVoiceButton(true);
-        voiceStatus.textContent = t("listening");
-    };
-
-    recognition.onresult = event => {
-        const transcript =
-            event.results[0][0].transcript.trim();
-
-        questionInput.value = transcript;
-
-        voiceStatus.textContent = t("voiceCaptured");
-        announce(t("voiceCapturedNotice"));
-    };
-
-    recognition.onerror = event => {
-    console.error("Speech recognition error:", event.error, event.message);
-        const messages = {
-            "not-allowed": t("voiceDenied"),
-            "no-speech": t("noSpeech"),
-            "audio-capture": t("noMicrophone"),
-            "network": t("voiceNetwork")
-        };
-
-        voiceStatus.textContent =
-            messages[event.error] || t("voiceError");
-
-        updateVoiceButton(false);
-    };
-
-    recognition.onend = () => {
-        updateVoiceButton(false);
-
-        if (voiceStatus.textContent === t("listening")) {
-            voiceStatus.textContent = t("voiceEnded");
-        }
-    };
-
-    voiceButton.addEventListener("click", () => {
-        if (isListening) {
-            recognition.stop();
-        } else {
-            try {
-                recognition.lang =
-                    currentLanguage === "ar"
-                        ? "ar-SA"
-                        : "en-US";
-
-                recognition.start();
-            } catch (error) {
-                voiceStatus.textContent = t("voiceStartError");
-                console.error("Voice input error:", error);
-            }
-        }
+    invalidateRequest();
+    speech.stop();
+    stopRecognition();
+    if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+    state.image = file;
+    state.imageUrl = url;
+    $("preview").src = url;
+    $("imageName").textContent = file.name;
+    $("previewArea").hidden = false;
+    $("uploadEmpty").hidden = true;
+    clearAnswer();
+    setState("idle");
+    notify(captured ? "imageCaptured" : "imageSelected");
+    $("question").focus();
+  }
+  for (const id of ["uploadButton", "replaceImage"])
+    $(id).addEventListener("click", () => {
+      $("image").value = "";
+      $("image").click();
     });
-}
-
-// ========================================
-// Cleanup
-// ========================================
-
-window.addEventListener("pagehide", () => {
+  $("image").addEventListener("change", (event) =>
+    handleImage(event.target.files[0]),
+  );
+  $("removeImage").addEventListener("click", () => {
+    state.imageRevision++;
+    invalidateRequest();
+    speech.stop();
+    if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+    state.image = null;
+    state.imageUrl = null;
+    $("preview").removeAttribute("src");
+    $("previewArea").hidden = true;
+    $("uploadEmpty").hidden = false;
+    $("image").value = "";
+    clearAnswer();
+    setState("idle");
+    notify("imageRemoved");
+    $("uploadButton").focus();
+  });
+  for (const name of ["dragenter", "dragover"])
+    $("dropzone").addEventListener(name, (e) => {
+      e.preventDefault();
+      $("dropzone").classList.add("drag-over");
+    });
+  $("dropzone").addEventListener("dragleave", (e) => {
+    if (!$("dropzone").contains(e.relatedTarget))
+      $("dropzone").classList.remove("drag-over");
+  });
+  $("dropzone").addEventListener("drop", (e) => {
+    e.preventDefault();
+    $("dropzone").classList.remove("drag-over");
+    handleImage(e.dataTransfer.files[0]);
+  });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+  function stopCamera() {
+    state.cameraToken++;
+    state.camera?.getTracks().forEach((track) => track.stop());
+    state.camera = null;
+    $("cameraVideo").srcObject = null;
+    $("capturePhotoBtn").disabled = true;
+  }
+  $("openCameraBtn").addEventListener("click", async () => {
+    speech.stop();
+    stopRecognition();
+    if (!navigator.mediaDevices?.getUserMedia || !isSecureContext) {
+      notify("cameraUnavailable", { error: true });
+      return;
+    }
     stopCamera();
-    stopReading();
-
-    if (recognition && isListening) {
-        recognition.abort();
+    const token = state.cameraToken;
+    $("cameraDialog").showModal();
+    $("cameraStatus").textContent = t("cameraStarting");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+      if (token !== state.cameraToken || !$("cameraDialog").open) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      state.camera = stream;
+      $("cameraVideo").srcObject = stream;
+      await $("cameraVideo").play();
+      $("capturePhotoBtn").disabled = false;
+      $("cameraStatus").textContent = t("cameraReady");
+      speech.speak(t("cameraReady"));
+    } catch (error) {
+      if (token !== state.cameraToken) return;
+      const key =
+        error.name === "NotAllowedError"
+          ? "cameraDenied"
+          : error.name === "NotFoundError"
+            ? "cameraMissing"
+            : "cameraError";
+      $("cameraStatus").textContent = t(key);
+      notify(key, { error: true });
     }
-
-    if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
+  });
+  $("closeCameraBtn").addEventListener("click", () =>
+    $("cameraDialog").close(),
+  );
+  $("cameraDialog").addEventListener("close", () => {
+    stopCamera();
+    speech.stop();
+    $("openCameraBtn").focus();
+  });
+  $("capturePhotoBtn").addEventListener("click", () => {
+    const video = $("cameraVideo");
+    if (!video.videoWidth) {
+      $("cameraStatus").textContent = t("cameraNotReady");
+      return;
     }
-});
-
-// Initialize English interface.
-applyLanguage("en");
+    const token = state.cameraToken;
+    const canvas = document.createElement("canvas");
+    const ratio = Math.min(1, 1600 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * ratio);
+    canvas.height = Math.round(video.videoHeight * ratio);
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob || token !== state.cameraToken) return;
+        $("cameraDialog").close();
+        handleImage(
+          new File([blob], "basir-photo.jpg", { type: "image/jpeg" }),
+          true,
+        );
+      },
+      "image/jpeg",
+      0.9,
+    );
+  });
+  $("voiceButton").addEventListener("click", () => {
+    speech.stop();
+    if (state.listening) {
+      state.recognition?.stop();
+      return;
+    }
+    const Recognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition || !isSecureContext) {
+      notify("voiceUnsupported", { error: true });
+      return;
+    }
+    const rec = new Recognition();
+    state.recognition = rec;
+    rec.lang = prefs.language === "ar" ? "ar-SA" : "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    const previous = $("question").value;
+    let final = "",
+      failed = false;
+    rec.onstart = () => {
+      if (state.recognition !== rec) return;
+      state.listening = true;
+      setState("idle");
+      announce(t("listening"));
+    };
+    rec.onresult = (event) => {
+      if (state.recognition !== rec) return;
+      let interim = "";
+      for (let i = 0; i < event.results.length; i++) {
+        if (event.results[i].isFinal) final = event.results[i][0].transcript;
+        else interim += event.results[i][0].transcript;
+      }
+      $("question").value = (final || interim || previous).slice(0, 1000);
+    };
+    rec.onerror = (event) => {
+      if (state.recognition !== rec) return;
+      failed = true;
+      state.listening = false;
+      const key =
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "voiceDenied"
+          : event.error === "no-speech"
+            ? "noSpeech"
+            : event.error === "network"
+              ? "voiceNetwork"
+              : "voiceError";
+      notify(key, { error: true });
+    };
+    rec.onend = () => {
+      if (state.recognition !== rec) return;
+      state.recognition = null;
+      state.listening = false;
+      renderState();
+      if (final) {
+        notify("voiceCaptured");
+        $("question").focus();
+      } else if (!failed) {
+        $("question").value = previous;
+        notify("voiceEnded");
+      }
+    };
+    try {
+      rec.start();
+    } catch {
+      state.recognition = null;
+      state.listening = false;
+      notify("voiceError", { error: true });
+    }
+  });
+  const errorKeys = {
+    backend_unavailable: "backendUnavailable",
+    model_not_ready: "modelNotReady",
+    language_unavailable: "arabicUnavailable",
+    invalid_image: "invalidImage",
+    image_too_large: "imageTooLarge",
+    empty_question: "emptyQuestion",
+    question_too_long: "questionTooLong",
+    busy: "busy",
+    inference_failed: "inferenceError",
+    invalid_answer: "invalidResponse",
+    rate_limited: "rateLimited",
+  };
+  $("vqaForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state.request) return;
+    if (!state.image) {
+      notify("noImage", { error: true });
+      $("uploadButton").focus();
+      return;
+    }
+    const question = $("question").value.trim();
+    if (!question) {
+      notify("emptyQuestion", { error: true });
+      $("question").focus();
+      return;
+    }
+    if (question.length > 1000) {
+      notify("questionTooLong", { error: true });
+      return;
+    }
+    speech.stop();
+    stopRecognition();
+    const language = /[\u0600-\u06ff]/.test(question) ? "ar" : "en";
+    if (
+      state.health?.model_loaded &&
+      state.health.languages &&
+      !state.health.languages.includes(language)
+    ) {
+      notify("arabicUnavailable", { error: true });
+      return;
+    }
+    clearAnswer();
+    const requestId = ++state.requestId,
+      revision = state.imageRevision;
+    const controller = new AbortController();
+    state.request = controller;
+    $("askButton").disabled = true;
+    $("vqaForm").setAttribute("aria-busy", "true");
+    setState("processing");
+    notify("processingMessage");
+    const payload = new FormData();
+    payload.append("image", state.image);
+    payload.append("question", question);
+    payload.append("language", language);
+    const imageName = state.image.name;
+    const timer = setTimeout(() => controller.abort("timeout"), 180000);
+    try {
+      const response = await fetch("/ask", {
+        method: "POST",
+        body: payload,
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(
+          errorKeys[data.code || data.detail?.code] ||
+            (response.status === 503
+              ? "modelNotReady"
+              : response.status === 429
+                ? "rateLimited"
+                : "requestFailed"),
+        );
+        throw error;
+      }
+      if (typeof data.answer !== "string" || !data.answer.trim())
+        throw new Error("invalidResponse");
+      if (requestId !== state.requestId || revision !== state.imageRevision)
+        return;
+      const answerLanguage =
+        data.answer_language ||
+        (/[\u0600-\u06ff]/.test(data.answer) ? "ar" : "en");
+      const item = {
+        question,
+        answer: data.answer.trim(),
+        language: answerLanguage,
+        imageName,
+        time: Date.now(),
+        model: data.model || "",
+      };
+      state.answer = item;
+      state.history.push(item);
+      $("answer").textContent = item.answer;
+      $("answer").lang = answerLanguage;
+      $("answer").dir = answerLanguage === "ar" ? "rtl" : "ltr";
+      $("answer").hidden = false;
+      $("answerEmpty").hidden = true;
+      $("answerActions").hidden = false;
+      $("answerMeta").textContent = new Intl.DateTimeFormat(prefs.language, {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(item.time);
+      $("statusBox").hidden = true;
+      state.statusKey = null;
+      speech.stop();
+      setState("success");
+      renderHistory();
+      if (prefs.autoRead && !prefs.screenReader)
+        void speech.speak(item.answer, {
+          kind: "answer",
+          language: answerLanguage,
+        });
+      else announce(t("answerReady") + " " + item.answer);
+      void checkHealth();
+    } catch (error) {
+      if (requestId !== state.requestId) return;
+      speech.stop();
+      const key = controller.signal.aborted
+        ? "timeout"
+        : window.BASIR_I18N.en[error.message]
+          ? error.message
+          : "backendUnavailable";
+      notify(key, { error: true });
+    } finally {
+      clearTimeout(timer);
+      if (requestId === state.requestId) {
+        state.request = null;
+        $("askButton").disabled = false;
+        $("vqaForm").removeAttribute("aria-busy");
+      }
+    }
+  });
+  $("question").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $("vqaForm").requestSubmit();
+    }
+  });
+  document.querySelectorAll("[data-question]").forEach((button) =>
+    button.addEventListener("click", () => {
+      $("question").value = t(button.dataset.question);
+      $("question").focus();
+    }),
+  );
+  $("readAnswerBtn").addEventListener("click", () => {
+    stopRecognition();
+    if (state.answer)
+      speech.speak(state.answer.answer, {
+        manual: true,
+        language: state.answer.language,
+      });
+  });
+  $("anotherQuestionBtn").addEventListener("click", () => {
+    speech.stop();
+    $("question").value = "";
+    $("question").focus();
+    notify("newQuestion");
+    setState("idle");
+  });
+  function renderHistory() {
+    $("historyCount").textContent = String(state.history.length);
+    $("historyEmpty").hidden = state.history.length > 0;
+    $("historyList").replaceChildren();
+    for (const item of [...state.history].reverse()) {
+      const li = document.createElement("li");
+      const meta = document.createElement("p");
+      meta.className = "history-meta";
+      meta.dir = "auto";
+      meta.textContent =
+        item.imageName +
+        " · " +
+        new Intl.DateTimeFormat(prefs.language, {
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(item.time);
+      const q = document.createElement("p");
+      q.className = "history-question";
+      q.dir = "auto";
+      q.textContent = item.question;
+      const a = document.createElement("p");
+      a.lang = item.language;
+      a.dir = item.language === "ar" ? "rtl" : "ltr";
+      a.textContent = item.answer;
+      const read = document.createElement("button");
+      read.className = "text-button";
+      read.textContent = t("readAnswer");
+      read.addEventListener("click", () => {
+        stopRecognition();
+        speech.speak(item.answer, { manual: true, language: item.language });
+      });
+      li.append(meta, q, a, read);
+      $("historyList").append(li);
+    }
+  }
+  $("showHistory").addEventListener("click", () => {
+    $("historySection").hidden = false;
+    $("historyTitle").focus();
+    $("historySection").scrollIntoView({
+      block: "start",
+      behavior: prefs.motion ? "instant" : "smooth",
+    });
+  });
+  $("clearHistory").addEventListener("click", () => {
+    speech.stop();
+    state.history = [];
+    renderHistory();
+    notify("cleared");
+  });
+  function renderHealth() {
+    const h = state.health;
+    const ready = !!h?.model_loaded;
+    const englishOnly =
+      ready && h.languages?.length === 1 && h.languages[0] === "en";
+    $("connectionStatus").textContent = t(
+      ready ? (englishOnly ? "englishOnly" : "connected") : "offline",
+    );
+    $("connectionStatus").dataset.ready = String(ready);
+  }
+  async function checkHealth(manual = false) {
+    clearTimeout(state.healthTimer);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch("/health", {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("health");
+      state.health = await response.json();
+      if (manual) {
+        if (state.health.model_loaded) {
+          $("statusBox").hidden = true;
+          state.statusKey = null;
+          setState("idle");
+          announce(t("connected"));
+        } else notify("modelNotReady", { speak: false });
+      }
+    } catch {
+      state.health = null;
+      if (manual) notify("backendUnavailable", { error: true });
+    } finally {
+      clearTimeout(timer);
+      renderHealth();
+      if (state.health?.status === "loading")
+        state.healthTimer = setTimeout(() => checkHealth(), 10000);
+    }
+  }
+  $("retryHealth").addEventListener("click", () => checkHealth(true));
+  window.addEventListener("pagehide", () => {
+    stopCamera();
+    stopRecognition();
+    speech.stop();
+    invalidateRequest();
+    clearTimeout(state.healthTimer);
+    if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopRecognition();
+      speech.stop();
+      if ($("cameraDialog").open) $("cameraDialog").close();
+    }
+  });
+  applyPrefs();
+  checkHealth();
+  fetch("/config", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((config) => {
+      speech.voiceAvailability = config.voices || {};
+      updateVoiceProvider();
+    })
+    .catch(() => {});
+  if (!prefs.onboarded) {
+    showWelcome();
+    if (!prefs.screenReader)
+      speech.speak(t("welcomeSpeech")).then((ok) => {
+        if (ok) $("welcomeAudioStatus").textContent = t("audioReady");
+      });
+  }
+})();

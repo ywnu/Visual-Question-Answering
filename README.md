@@ -1,3 +1,22 @@
+## Run the integrated Basir app
+
+On branch `feature/final-integration`, use Python 3.11.9 and run these PowerShell commands from the repository root. The legacy API and research scripts are still available below.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements-integration.txt
+Copy-Item .env.example .env
+python -m uvicorn basir_api:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Open http://127.0.0.1:8000/. The page, audio and model API share the same origin. Check `/health` for `model_loaded: true`. First launch downloads model weights. Run a single worker per GPU. English BLIP is the default. For bilingual inference install `requirements-qwen.txt`, set `BASIR_MODEL=qwen` in .env and restart. The 4-bit CUDA path limits image resolution. Check the actual model and fallback flag before presenting. A 4 GB GPU may still run out of memory. To test Qwen in isolation set `BASIR_ALLOW_BLIP_FALLBACK=0`. Check the answer to a known image in both languages.
+
+Set the four voice IDs and API key in the server's .env after the team selects them. The frontend learns only which voices are configured. Device speech synthesis is the fallback and voice availability depends on the OS. Microphone dictation depends on browser recognition support. Images and answers do not persist across page reloads.
+
+**HTTPS for other devices.** Run the Python server on a host with model weights. Point a domain at that host, allow inbound TCP 80/443, set the Caddy environment variable BASIR_DOMAIN to that domain, then run `caddy run --config deploy/Caddyfile --adapter caddyfile`. Caddy serves HTTPS and proxies the frontend and API together. A phone must open this HTTPS address. Its localhost refers to the phone. For Chrome ALPN diagnostics inspect the actual failed URL, TLS certificate and proxy logs. Same-origin routing removes the previous hardcoded loopback address. An ALPN failure before an HTTP response needs verification at the TLS terminator.
+
 ### Backend implementation — Hanan
 
 **Status: Implemented and tested locally**

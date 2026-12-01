@@ -1,232 +1,731 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Basir - Visual Question Answering">
-    <title>Basir | Visual Question Answering</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="script.js" defer></script>
-</head>
-
-<body>
-    <a href="#main" class="skip-link">Skip to main content</a>
-
-    <div class="background-shapes" aria-hidden="true">
-        <div class="shape shape-one"></div>
-        <div class="shape shape-two"></div>
-        <div class="shape shape-three"></div>
-    </div>
-
-    <header class="navbar">
-        <a href="#main" class="logo" aria-label="Basir Home">
-            <span class="logo-icon" aria-hidden="true">◉</span>
-            <span>
-                Basir
-                <small>Visual Question Answering</small>
-            </span>
-        </a>
-        <button
-    type="button"
-    id="languageToggle"
-    class="language-toggle"
-    aria-label="Switch to Arabic"
->
-    العربية
-</button>
-    </header>
-
-    <main id="main" class="main-container">
-
-        <section class="hero" aria-labelledby="main-title">
-            <h1 id="main-title">Basir</h1>
-            <p class="hero-subtitle">Visual Question Answering</p>
-            <p class="hero-description">
-                Upload or capture an image, enter a question,
-                and receive an answer about its visual content.
-            </p>
-        </section>
-
-        <section class="workspace" aria-labelledby="workspace-title">
-            <h2 id="workspace-title">Image Question Answering</h2>
-
-            <form id="vqaForm">
-
-                <fieldset class="image-fieldset">
-                    <legend>Choose an Image</legend>
-
-                    <div class="image-input-options">
-
-                        <div class="image-option">
-                            <label for="image">
-                                <span aria-hidden="true">▧</span>
-                                Upload Image
-                            </label>
-
-                            <input
-                                type="file"
-                                id="image"
-                                name="image"
-                                accept="image/png,image/jpeg"
-                                aria-describedby="imageHelp"
-                            >
-                        </div>
-
-                        <div class="image-option">
-                            <button
-                                type="button"
-                                id="openCameraBtn"
-                                class="camera-option-button"
-                            >
-                                <span aria-hidden="true">◎</span>
-                                Take Photo
-                            </button>
-                        </div>
-
-                    </div>
-
-                    <p id="imageHelp" class="help-text">
-                        Select a JPG or PNG image, or use your device camera.
-                    </p>
-                </fieldset>
-
-                <!-- Camera -->
-                <div id="cameraArea" class="camera-area" hidden>
-
-                    <video
-                        id="cameraVideo"
-                        autoplay
-                        playsinline
-                        muted
-                        aria-label="Live camera preview"
-                    ></video>
-
-                    <div class="camera-actions">
-                        <button type="button" id="capturePhotoBtn">
-                            Capture Photo
-                        </button>
-
-                        <button type="button" id="closeCameraBtn">
-                            Cancel
-                        </button>
-                    </div>
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#eee7f8" />
+    <meta
+      name="description"
+      content="Basir | بصير — مساعدك البصري الذكي. اسأل عن الصور بصوتك أو بالكتابة."
+    />
+    <title>Basir | بصير</title>
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/i18n.js" defer></script>
+    <script src="/speech.js" defer></script>
+    <script src="/script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="skip"
+      >تجاوز إلى المحتوى الرئيسي</a
+    >
+    <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="i-spark" viewBox="0 0 24 24">
+          <path d="m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6Z" />
+          <path d="m20 2 .7 1.7L22 4l-1.3.6L20 6l-.7-1.4L18 4l1.3-.3Z" />
+        </symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24">
+          <rect x="9" y="3" width="6" height="12" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
+        </symbol>
+        <symbol id="i-image" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <circle cx="8" cy="8" r="1.5" />
+          <path d="m3 17 5-5 4 4 4-6 5 7" />
+        </symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24">
+          <path d="M8 5 9 3h6l1 2h3a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2Z" />
+          <circle cx="12" cy="12" r="4" />
+        </symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24">
+          <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+        </symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24">
+          <path d="M5 12h14m-6-6 6 6-6 6" />
+        </symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24">
+          <path
+            d="m11 4-6 5H2v6h3l6 5ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"
+          />
+        </symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+          <circle cx="8" cy="6" r="2" />
+          <circle cx="16" cy="12" r="2" />
+          <circle cx="9" cy="18" r="2" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12M6 18 18 6" />
+        </symbol>
+        <symbol id="i-history" viewBox="0 0 24 24">
+          <path d="M3 11a9 9 0 1 1 3 8M3 5v6h6m3-5v6l4 2" />
+        </symbol>
+        <symbol id="i-help" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9 8c0-3 7-3 6 1-.5 2-3 2-3 5m0 3h.01" />
+        </symbol>
+        <symbol id="i-globe" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <ellipse cx="12" cy="12" rx="4" ry="9" />
+          <path d="M3 12h18" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24">
+          <path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6Z" />
+          <path d="m8 11 3 3 5-5" />
+        </symbol>
+      </defs>
+    </svg>
+    <div class="app-shell" id="appShell">
+      <header class="topbar">
+        <a href="#main" class="brand" aria-label="Basir | بصير"
+          ><img src="/assets/logo.svg" alt="" width="46" height="46" /><span
+            ><span class="brand-name"
+              >Basir <span class="brand-divider">|</span>
+              <span lang="ar">بصير</span></span
+            ><small data-i18n="brandTag"
+              >رؤية أوضح. استقلالية أكبر.</small
+            ></span
+          ></a
+        >
+        <div class="top-actions">
+          <span class="private-badge"
+            ><svg class="icon"><use href="#i-shield" /></svg
+            ><span data-i18n="sessionPrivate">مساحتك الخاصة</span></span
+          ><button id="languageToggle" class="button quiet" lang="en">
+            English <svg class="icon"><use href="#i-globe" /></svg></button
+          ><button
+            class="icon-button mobile-settings"
+            id="openSettings"
+            data-label="settings"
+            aria-controls="settingsPanel"
+            aria-expanded="false"
+          >
+            <svg class="icon"><use href="#i-settings" /></svg>
+          </button>
+        </div>
+      </header>
+      <div class="app-layout">
+        <aside
+          id="settingsPanel"
+          class="settings-panel"
+          aria-labelledby="settingsTitle"
+        >
+          <div class="sidebar-heading">
+            <div>
+              <span class="eyebrow" data-i18n="makeItYours"
+                >بصير على طريقتك</span
+              >
+              <h2 id="settingsTitle" data-i18n="settings">الإعدادات</h2>
+            </div>
+            <button
+              id="closeSettings"
+              class="icon-button mobile-settings"
+              data-label="close"
+            >
+              <svg class="icon"><use href="#i-close" /></svg>
+            </button>
+          </div>
+          <div class="settings-scroll">
+            <div class="setting-group">
+              <label for="language" data-i18n="language">لغة المساعد</label
+              ><select id="language" data-pref="language">
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="setting-group">
+              <label for="voice" data-i18n="voice">الصوت</label
+              ><select id="voice" data-pref="voice">
+                <option value="female" data-i18n="female">صوت أنثوي</option>
+                <option value="male" data-i18n="male">صوت ذكوري</option></select
+              ><button class="text-button voice-preview" id="previewVoice">
+                <svg class="icon"><use href="#i-sound" /></svg
+                ><span data-i18n="previewVoice">استمع إلى الصوت</span></button
+              ><small class="muted" id="voiceProvider"></small>
+            </div>
+            <div class="setting-group">
+              <label class="range-label" for="speed"
+                ><span data-i18n="speed">سرعة القراءة</span
+                ><output id="speedValue" for="speed" dir="ltr"
+                  >1×</output
+                ></label
+              ><input
+                id="speed"
+                data-pref="speed"
+                type="range"
+                min="0.7"
+                max="1.2"
+                step="0.1"
+                value="1"
+              />
+              <div class="range-ends">
+                <span data-i18n="slower">أبطأ</span
+                ><span data-i18n="faster">أسرع</span>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label for="autoRead"
+                ><strong data-i18n="autoRead">قراءة الإجابات تلقائيًا</strong
+                ><small data-i18n="autoReadHint"
+                  >اسمع الإجابة فور وصولها</small
+                ></label
+              ><input
+                class="switch"
+                id="autoRead"
+                type="checkbox"
+                data-pref="autoRead"
+              />
+            </div>
+            <div class="setting-row">
+              <label for="guidance"
+                ><strong data-i18n="guidance">الإرشادات الصوتية</strong
+                ><small data-i18n="guidanceHint"
+                  >مساعدتك في كل خطوة</small
+                ></label
+              ><input
+                class="switch"
+                id="guidance"
+                type="checkbox"
+                data-pref="guidance"
+              />
+            </div>
+            <div class="setting-row">
+              <label for="screenReader"
+                ><strong data-i18n="screenReader">أستخدم قارئ شاشة</strong
+                ><small data-i18n="screenReaderHint"
+                  >منع تداخل القراءة التلقائية</small
+                ></label
+              ><input
+                class="switch"
+                id="screenReader"
+                type="checkbox"
+                data-pref="screenReader"
+              />
+            </div>
+            <div class="settings-divider"></div>
+            <h3 class="subheading" data-i18n="appearance">راحة بصرية</h3>
+            <div class="setting-row">
+              <label for="contrast" data-i18n="contrast">تباين عالٍ</label
+              ><input
+                class="switch"
+                id="contrast"
+                type="checkbox"
+                data-pref="contrast"
+              />
+            </div>
+            <div class="setting-row">
+              <label for="motion" data-i18n="motion">تقليل الحركة</label
+              ><input
+                class="switch"
+                id="motion"
+                type="checkbox"
+                data-pref="motion"
+              />
+            </div>
+            <div class="setting-group">
+              <label for="fontSize" data-i18n="fontSize">حجم النص</label
+              ><select id="fontSize" data-pref="fontSize">
+                <option value="1" data-i18n="normal">عادي</option>
+                <option value="1.15" data-i18n="large">كبير</option>
+                <option value="1.3" data-i18n="larger">أكبر</option>
+              </select>
+            </div>
+          </div>
+          <div class="sidebar-foot">
+            <svg class="icon"><use href="#i-spark" /></svg>
+            <p data-i18n="sidebarNote">تفاصيل صغيرة، تصنع فرقًا كبيرًا.</p>
+            <button
+              class="text-button"
+              id="restartWelcome"
+              data-i18n="welcomeSettings"
+            >
+              إعادة تجربة الترحيب
+            </button>
+          </div>
+        </aside>
+        <main id="main" tabindex="-1">
+          <div class="workspace-header">
+            <div>
+              <p class="eyebrow">
+                <span class="little-star">✦</span>
+                <span data-i18n="eyebrow">مساعدك البصري الذكي</span>
+              </p>
+              <h1 data-i18n="headline">العالم أقرب، مع بصير.</h1>
+              <p class="intro" data-i18n="intro">
+                صورة واحدة، وأسئلة كثيرة. دعنا نكتشفها معًا.
+              </p>
+            </div>
+            <button class="button quiet history-shortcut" id="showHistory">
+              <svg class="icon"><use href="#i-history" /></svg
+              ><span data-i18n="history">سجل الجلسة</span
+              ><span class="count" id="historyCount">0</span>
+            </button>
+          </div>
+          <div class="main-grid">
+            <section
+              class="voice-card glass"
+              aria-labelledby="voiceTitle"
+              id="voiceCard"
+              data-state="idle"
+            >
+              <div class="card-top">
+                <span class="mini-label"
+                  ><svg class="icon"><use href="#i-spark" /></svg
+                  ><span data-i18n="withYou">بصير معك</span></span
+                ><span class="state-badge" id="stateBadge" data-i18n="idle"
+                  >جاهز لمساعدتك</span
+                >
+              </div>
+              <div class="orb-stage" aria-hidden="true">
+                <div class="orb-halo"></div>
+                <div class="orb-ripple one"></div>
+                <div class="orb-ripple two"></div>
+                <div class="orb" id="orb">
+                  <div class="orb-swirl"></div>
+                  <div class="orb-ribbon a"></div>
+                  <div class="orb-ribbon b"></div>
+                  <div class="orb-ribbon c"></div>
+                  <div class="orb-shine"></div>
                 </div>
-
-                <!-- Selected image preview -->
-                <div id="previewArea" class="image-preview-area" hidden>
-                    <img
-                        id="preview"
-                        alt="Preview of the selected image"
+                <div class="orb-shadow"></div>
+              </div>
+              <div class="voice-copy">
+                <h2 id="voiceTitle" data-i18n="voiceHeadline">
+                  أنا هنا، لأرى معك.
+                </h2>
+                <p id="orbDescription" data-i18n="voiceSubtitle">
+                  ارفع صورة، ثم اسألني عنها بصوتك أو بالكتابة.
+                </p>
+              </div>
+              <div class="voice-main-actions">
+                <button
+                  id="instructions"
+                  class="icon-button orb-secondary"
+                  data-label="instructions"
+                >
+                  <svg class="icon"><use href="#i-help" /></svg></button
+                ><button
+                  id="voiceButton"
+                  class="mic-button"
+                  data-label="askVoice"
+                  aria-describedby="voiceHint"
+                  aria-pressed="false"
+                >
+                  <svg class="icon"><use href="#i-mic" /></svg></button
+                ><button
+                  id="stopAudio"
+                  class="icon-button orb-secondary"
+                  data-label="stopAudio"
+                >
+                  <svg class="icon"><use href="#i-stop" /></svg>
+                </button>
+              </div>
+              <p class="voice-hint" id="voiceHint" data-i18n="tapToSpeak">
+                اضغط للتحدث
+              </p>
+              <div class="sound-wave" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+                ><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </section>
+            <section class="image-card glass" aria-labelledby="imageTitle">
+              <div class="card-top">
+                <h2 id="imageTitle">
+                  <span class="step-number">01</span>
+                  <span data-i18n="yourImage">أرني ما حولك</span>
+                </h2>
+                <span class="mini-label" data-i18n="startHere"
+                  >لنبدأ بصورة</span
+                >
+              </div>
+              <div class="dropzone" id="dropzone">
+                <div id="uploadEmpty" class="upload-empty">
+                  <div class="image-illustration" aria-hidden="true">
+                    <svg viewBox="0 0 140 110">
+                      <defs>
+                        <linearGradient id="cardGrad" x2="1" y2="1">
+                          <stop stop-color="#fff" />
+                          <stop offset="1" stop-color="#d7c2f1" />
+                        </linearGradient>
+                      </defs>
+                      <rect
+                        x="23"
+                        y="16"
+                        width="88"
+                        height="72"
+                        rx="16"
+                        fill="#d8c4ef"
+                        transform="rotate(-12 67 52)"
+                      />
+                      <rect
+                        x="34"
+                        y="23"
+                        width="88"
+                        height="72"
+                        rx="16"
+                        fill="url(#cardGrad)"
+                        stroke="#fff"
+                        stroke-width="2"
+                        transform="rotate(8 78 59)"
+                      />
+                      <path
+                        d="m46 77 22-23 13 15 12-10 17 24"
+                        fill="none"
+                        stroke="#9670c5"
+                        stroke-width="3"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="96" cy="45" r="7" fill="#b898dc" />
+                      <path
+                        d="m26 5 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"
+                        fill="#a57ace"
+                      />
+                    </svg>
+                  </div>
+                  <h3 data-i18n="uploadHeadline">لكل صورة حكاية</h3>
+                  <p data-i18n="dropHint">اسحب صورتك هنا أو اخترها من جهازك</p>
+                  <button
+                    type="button"
+                    id="uploadButton"
+                    class="button primary"
+                  >
+                    <svg class="icon"><use href="#i-upload" /></svg
+                    ><span data-i18n="upload">رفع صورة</span></button
+                  ><small data-i18n="fileHint"
+                    >JPG، PNG أو WebP · حتى 10 MB</small
+                  >
+                </div>
+                <figure id="previewArea" hidden>
+                  <img id="preview" alt="" />
+                  <figcaption id="imageName" dir="auto"></figcaption>
+                  <div class="preview-actions">
+                    <button
+                      class="button quiet"
+                      id="replaceImage"
+                      data-i18n="replace"
                     >
-                    <p id="imageName" class="image-name"></p>
-                </div>
-
-                <!-- Question -->
-                <label for="question" class="field-label">
-                    Enter Your Question
-                </label>
-
-                <textarea
+                      استبدال الصورة</button
+                    ><button
+                      class="icon-button"
+                      id="removeImage"
+                      data-label="remove"
+                    >
+                      <svg class="icon"><use href="#i-close" /></svg>
+                    </button>
+                  </div>
+                </figure>
+                <input
+                  id="image"
+                  class="sr-only"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  tabindex="-1"
+                  data-label="upload"
+                />
+              </div>
+              <div class="or-divider"><span data-i18n="or">أو</span></div>
+              <button id="openCameraBtn" class="button camera-button">
+                <svg class="icon"><use href="#i-camera" /></svg
+                ><span data-i18n="takePhoto">التقط صورة بالكاميرا</span>
+              </button>
+            </section>
+            <section
+              class="question-card glass"
+              aria-labelledby="questionTitle"
+            >
+              <div class="card-top">
+                <h2 id="questionTitle">
+                  <span class="step-number">02</span>
+                  <span data-i18n="askTitle">ما الذي تريد معرفته؟</span>
+                </h2>
+              </div>
+              <form id="vqaForm" novalidate>
+                <label for="question" class="sr-only" data-i18n="questionLabel"
+                  >سؤالك عن الصورة</label
+                >
+                <div class="question-input">
+                  <textarea
                     id="question"
                     name="question"
-                    rows="3"
-                    placeholder="Type your question about the image."
-                    required
-                ></textarea>
-
-                <!-- Voice input -->
-                <div class="voice-controls">
-                    <button
-                        type="button"
-                        id="voiceButton"
-                        class="voice-button"
-                        aria-describedby="voiceStatus"
-                        aria-pressed="false"
-                    >
-                        <span aria-hidden="true">🎤</span>
-                        <span id="voiceButtonText">Ask by Voice</span>
-                    </button>
-
-                    <p id="voiceStatus" role="status" aria-live="polite">
-                        You can speak your question in English.
-                    </p>
-                </div>
-
-                <button
+                    rows="2"
+                    maxlength="1000"
+                    data-placeholder="questionPlaceholder"
+                    aria-describedby="questionHint"
+                  ></textarea
+                  ><button
                     type="submit"
-                    class="primary-button"
                     id="askButton"
-                >
-                    Submit Question
-                </button>
-
-            </form>
-
-            <!-- Answer -->
-            <section class="answer-card" aria-labelledby="answer-title">
-                <h3 id="answer-title">Answer</h3>
-
-               <p id="answer" role="status" aria-live="polite">
-    The answer will be displayed here.
-</p>
-                <div id="answerActions" class="answer-actions" hidden>
-
-                    <button
-                        type="button"
-                        id="readAnswerBtn"
-                        class="secondary-button"
-                    >
-                        Read Answer
-                    </button>
-
-                    <button
-                        type="button"
-                        id="stopReadingBtn"
-                        class="secondary-button"
-                        hidden
-                    >
-                        Stop Reading
-                    </button>
-
-                    <button
-                        type="button"
-                        id="anotherQuestionBtn"
-                        class="secondary-button"
-                    >
-                        Ask Another Question
-                    </button>
-
+                    class="send-button"
+                    data-label="submit"
+                  >
+                    <svg class="icon directional"><use href="#i-arrow" /></svg>
+                  </button>
                 </div>
+                <div class="question-bottom">
+                  <p id="questionHint" data-i18n="questionHint">
+                    اكتب سؤالك أو استخدم الميكروفون
+                  </p>
+                  <span class="keyboard-hint" data-i18n="enterHint"
+                    >Enter للإرسال</span
+                  >
+                </div>
+                <div class="suggestions">
+                  <button
+                    type="button"
+                    class="chip"
+                    data-question="describe"
+                    data-i18n="describe"
+                  >
+                    ماذا يوجد في الصورة؟</button
+                  ><button
+                    type="button"
+                    class="chip"
+                    data-question="readText"
+                    data-i18n="readText"
+                  >
+                    اقرأ النص الظاهر</button
+                  ><button
+                    type="button"
+                    class="chip"
+                    data-question="colors"
+                    data-i18n="colors"
+                  >
+                    ما الألوان الموجودة؟
+                  </button>
+                </div>
+              </form>
             </section>
-
-            <p
-                id="statusMessage"
-                class="sr-only"
-                role="status"
-                aria-live="polite"
-            ></p>
-
-        </section>
-
-        <!-- Team -->
-        <section class="team-section" aria-labelledby="team-title">
-            <h2 id="team-title">Project Team</h2>
-
-            <div class="team-grid">
-                <div class="team-member">Aseel Alotaibi</div>
-                <div class="team-member">Bayader Alotaibi</div>
-                <div class="team-member">Deem Almaneea</div>
-                <div class="team-member">Hanan Almutairi</div>
-                <div class="team-member">Jumana Alotaibi</div>
+            <section class="answer-card glass" aria-labelledby="answerTitle">
+              <div class="card-top">
+                <h2 id="answerTitle">
+                  <span class="answer-spark"
+                    ><svg class="icon"><use href="#i-spark" /></svg></span
+                  ><span data-i18n="answer">إجابة بصير</span>
+                </h2>
+                <span class="mini-label" id="answerMeta"></span>
+              </div>
+              <div id="answerEmpty" class="answer-empty">
+                <span class="tiny-orbit" aria-hidden="true">✦</span>
+                <p data-i18n="answerPlaceholder">
+                  مساحة للوضوح.<br />ستظهر إجابتي هنا، ويمكنك الاستماع إليها.
+                </p>
+              </div>
+              <p id="answer" tabindex="-1" hidden></p>
+              <div id="answerActions" class="answer-actions" hidden>
+                <button id="readAnswerBtn" class="button quiet">
+                  <svg class="icon"><use href="#i-sound" /></svg
+                  ><span data-i18n="readAnswer">استمع للإجابة</span></button
+                ><button
+                  id="anotherQuestionBtn"
+                  class="text-button"
+                  data-i18n="another"
+                >
+                  اسأل سؤالًا آخر
+                </button>
+              </div>
+            </section>
+          </div>
+          <div id="statusBox" class="status-box" hidden>
+            <span id="statusIcon" aria-hidden="true">ⓘ</span>
+            <p id="statusMessage"></p>
+            <button id="retryHealth" class="text-button" data-i18n="retry">
+              إعادة الاتصال
+            </button>
+          </div>
+          <div class="workspace-footer">
+            <span
+              ><svg class="icon"><use href="#i-shield" /></svg
+              ><span data-i18n="privacy">صورك لا تُحفظ في سجل الجلسة</span></span
+            ><button class="text-button" id="helpButton" data-i18n="howTo">
+              كيف أستخدم بصير؟</button
+            ><span
+              class="connection"
+              id="connectionStatus"
+              data-i18n="connecting"
+              >جارٍ الاتصال…</span
+            >
+          </div>
+          <section
+            id="historySection"
+            class="history-section glass"
+            hidden
+            aria-labelledby="historyTitle"
+          >
+            <div class="card-top">
+              <h2 id="historyTitle" tabindex="-1" data-i18n="history">
+                سجل الجلسة
+              </h2>
+              <button
+                class="text-button"
+                id="clearHistory"
+                data-i18n="clearHistory"
+              >
+                مسح السجل
+              </button>
             </div>
-        </section>
-
-    </main>
-
-    <footer class="footer">
-        © 2026 Basir
-    </footer>
-
-</body>
+            <p id="historyEmpty" class="muted" data-i18n="historyEmpty">
+              أسئلتك وإجاباتك ستظهر هنا خلال هذه الجلسة.
+            </p>
+            <ol id="historyList"></ol>
+          </section>
+          <footer class="team-footer">
+            <span>© 2026 Basir</span>
+            <details>
+              <summary data-i18n="team">صُنع بروح الفريق</summary>
+              <p lang="en" dir="ltr">
+                Aseel Alotaibi · Bayader Alotaibi · Deem Almaneea · Hanan
+                Almutairi · Jumana Alotaibi
+              </p>
+            </details>
+            <span data-i18n="builtForYou">صُمّم ليكون أقرب إليك</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <div id="settingsBackdrop" class="settings-backdrop" hidden></div>
+    <dialog id="welcomeDialog" aria-labelledby="welcomeTitle">
+      <div class="welcome-art" aria-hidden="true">
+        <img src="/assets/logo.svg" alt="" width="66" height="66" /><span
+          >✦</span
+        >
+      </div>
+      <p class="eyebrow" data-i18n="welcomeEyebrow">مرحبًا بك في بصير</p>
+      <h2 id="welcomeTitle" data-i18n="welcomeTitle">لنرَ العالم معًا.</h2>
+      <p class="muted" data-i18n="welcomeIntro">
+        خطوات بسيطة، وتجربة تشبهك. يمكنك تغيير اختياراتك في أي وقت.
+      </p>
+      <button id="enableAudio" class="button soft wide">
+        <svg class="icon"><use href="#i-sound" /></svg
+        ><span data-i18n="enableAudio">تفعيل صوت الترحيب</span>
+      </button>
+      <div class="welcome-options">
+        <div>
+          <label for="welcomeLanguage" data-i18n="language">لغة المساعد</label
+          ><select id="welcomeLanguage" data-pref="language">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div>
+          <label for="welcomeVoice" data-i18n="voice">الصوت</label
+          ><select id="welcomeVoice" data-pref="voice">
+            <option value="female" data-i18n="female">صوت أنثوي</option>
+            <option value="male" data-i18n="male">صوت ذكوري</option>
+          </select>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="welcomeAutoRead" data-i18n="autoRead"
+          >قراءة الإجابات تلقائيًا</label
+        ><input
+          type="checkbox"
+          class="switch"
+          id="welcomeAutoRead"
+          data-pref="autoRead"
+        />
+      </div>
+      <div class="setting-row">
+        <label for="welcomeScreenReader" data-i18n="screenReader"
+          >أستخدم قارئ شاشة</label
+        ><input
+          type="checkbox"
+          class="switch"
+          id="welcomeScreenReader"
+          data-pref="screenReader"
+        />
+      </div>
+      <label for="welcomeSpeed" class="range-label"
+        ><span data-i18n="speed">سرعة القراءة</span
+        ><output id="welcomeSpeedValue" dir="ltr">1×</output></label
+      ><input
+        id="welcomeSpeed"
+        data-pref="speed"
+        type="range"
+        min="0.7"
+        max="1.2"
+        step="0.1"
+        value="1"
+      /><button
+        id="welcomePreview"
+        class="text-button"
+        data-i18n="previewVoice"
+      >
+        استمع إلى الصوت
+      </button>
+      <p id="welcomeAudioStatus" class="small-note" role="status"></p>
+      <button id="startButton" class="button primary wide">
+        <span data-i18n="start">لنبدأ مع بصير</span
+        ><svg class="icon directional"><use href="#i-arrow" /></svg>
+      </button>
+    </dialog>
+    <dialog id="cameraDialog" aria-labelledby="cameraTitle">
+      <div class="card-top">
+        <h2 id="cameraTitle" data-i18n="takePhoto">التقط صورة بالكاميرا</h2>
+        <button id="closeCameraBtn" class="icon-button" data-label="close">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <video
+        id="cameraVideo"
+        autoplay
+        playsinline
+        muted
+        data-label="cameraPreview"
+      ></video>
+      <p id="cameraStatus" role="status" data-i18n="cameraStarting">
+        جارٍ تشغيل الكاميرا…
+      </p>
+      <button id="capturePhotoBtn" class="button primary wide" disabled>
+        <svg class="icon"><use href="#i-camera" /></svg
+        ><span data-i18n="capture">التقاط الصورة</span>
+      </button>
+    </dialog>
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="card-top">
+        <h2 id="helpTitle" data-i18n="howTo">كيف أستخدم بصير؟</h2>
+        <button id="closeHelp" class="icon-button" data-label="close">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <ol class="help-steps">
+        <li data-i18n="help1">ارفع صورة من جهازك أو التقط صورة بالكاميرا.</li>
+        <li data-i18n="help2">
+          اكتب سؤالك أو اضغط الميكروفون. راجع سؤالك ثم أرسله.
+        </li>
+        <li data-i18n="help3">
+          اقرأ الإجابة أو استمع إليها، واطرح سؤالًا آخر عن الصورة نفسها.
+        </li>
+      </ol>
+      <p class="muted" data-i18n="helpPrivacy">
+        السجل مؤقت ويُمسح عند تحديث الصفحة. تُرسل الصورة إلى خادم التحليل عند
+        إرسال السؤال فقط. قد تستخدم خدمة التعرف على الكلام مزوّد المتصفح، ويُرسل
+        النص إلى مزوّد الصوت عند تفعيله.
+      </p>
+      <button id="readInstructions" class="button soft">
+        <svg class="icon"><use href="#i-sound" /></svg
+        ><span data-i18n="listenInstructions">استمع للإرشادات</span>
+      </button>
+    </dialog>
+    <div
+      id="liveStatus"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+    <div id="liveError" class="sr-only" role="alert" aria-atomic="true"></div>
+    <noscript
+      >JavaScript is required. يلزم تفعيل JavaScript لاستخدام بصير.</noscript
+    >
+  </body>
 </html>
