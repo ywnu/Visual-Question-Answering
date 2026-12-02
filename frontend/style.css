@@ -690,8 +690,11 @@ h1 {
     float 3s ease-in-out infinite,
     spin 10s linear infinite;
 }
+.voice-card[data-state="listening"] .orb,
 .voice-card[data-state="speaking"] .orb {
-  animation: none;
+  animation: spin 6s linear infinite;
+}
+.voice-card[data-state="speaking"] .orb {
   transition: transform 0.08s;
   filter: saturate(1.25);
 }
@@ -1629,7 +1632,7 @@ body {
     radial-gradient(ellipse at 96% 2%, #c7b9e6, transparent 54%), #e7e2f0;
 }
 .app-shell { max-width: 1512px; background: #f9f7fb85; }
-.brand img { border-radius: 50%; box-shadow: none; }
+.brand img { width: 82px; height: 48px; object-fit: contain; border-radius: 0; box-shadow: none; }
 .button { border-radius: 999px; font-size: .875rem; }
 .quiet, .camera-button { background: #ffffffe8; border-color: #e2dce8; color: var(--ink); }
 .primary {
@@ -1693,7 +1696,7 @@ dialog .setting-row { padding-block: 5px; }
     padding: calc(12px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
   }
   .brand small { font-size: .66rem; }
-  .brand img { width: 34px; height: 34px; border-radius: 50%; }
+  .brand img { width: clamp(53px, 15vw, 66px); height: auto; }
   .top-actions .button, .top-actions .icon-button { background: #fffd; border-color: #ffffffeb; min-height: 44px; }
   .top-actions .button { padding: 6px 13px; font-size: .78rem; }
   .settings-panel.open { background: #faf7fc; border: 1px solid #fff; }
@@ -1777,4 +1780,10 @@ dialog .setting-row { padding-block: 5px; }
   .switch-control input { position: static; opacity: 1; width: 22px; height: 22px; }
   .switch-track { display: none; }
 
+}
+
+/* Audio-level scaling also respects the user's motion preference. */
+.no-motion .orb { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .orb { transform: none; }
 }
