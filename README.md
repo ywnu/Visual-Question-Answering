@@ -1,3 +1,5 @@
+# Basir | بصير
+
 ## Run the integrated Basir app
 
 On branch `feature/final-integration`, use Python 3.11.9 and run these PowerShell commands from the repository root. The legacy API and research scripts are still available below.
@@ -6,18 +8,28 @@ On branch `feature/final-integration`, use Python 3.11.9 and run these PowerShel
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -r requirements-integration.txt
-Copy-Item .env.example .env
+python -m pip install -r requirements-qwen.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -m uvicorn basir_api:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Open http://127.0.0.1:8000/. The page, audio and model API share the same origin. Check `/health` for `model_loaded: true`. First launch downloads model weights. Run a single worker per GPU. English BLIP is the default. For bilingual inference install `requirements-qwen.txt`, set `BASIR_MODEL=qwen` in .env and restart. The 4-bit CUDA path limits image resolution. Check the actual model and fallback flag before presenting. A 4 GB GPU may still run out of memory. To test Qwen in isolation set `BASIR_ALLOW_BLIP_FALLBACK=0`. Check the answer to a known image in both languages.
+Open http://127.0.0.1:8000/. The page, audio and model API share the same origin. Check `/health` for `model_loaded: true`. First launch downloads model weights. Run a single worker per GPU. The supplied .env.example selects bilingual Qwen for the GPU setup. An existing .env is preserved. To use the team’s English-only baseline, set BASIR_MODEL=blip and install requirements-integration.txt. A launch with no model setting also uses BLIP. The 4-bit CUDA path limits image resolution. Check the actual model and fallback flag before presenting. A 4 GB GPU may still run out of memory. To test Qwen in isolation set `BASIR_ALLOW_BLIP_FALLBACK=0`. Check the answer to a known image in both languages.
 
 Set the four voice IDs and API key in the server's .env after the team selects them. The frontend learns only which voices are configured. Device speech synthesis is the fallback and voice availability depends on the OS. Microphone dictation depends on browser recognition support. Images and answers do not persist across page reloads.
 
 **HTTPS for other devices.** Run the Python server on a host with model weights. Point a domain at that host, allow inbound TCP 80/443, set the Caddy environment variable BASIR_DOMAIN to that domain, then run `caddy run --config deploy/Caddyfile --adapter caddyfile`. Caddy serves HTTPS and proxies the frontend and API together. A phone must open this HTTPS address. Its localhost refers to the phone. For Chrome ALPN diagnostics inspect the actual failed URL, TLS certificate and proxy logs. Same-origin routing removes the previous hardcoded loopback address. An ALPN failure before an HTTP response needs verification at the TLS terminator.
 
-### Backend implementation — Hanan
+### Verify the bilingual integration
+
+With Qwen running, execute `python scripts/check_qwen.py` in another terminal. This sends the same red circle to the running server, once in English and once in Arabic. The program refuses to run against a BLIP fallback. To run Qwen on a CPU with sufficient RAM and BF16 support, set BASIR_QWEN_CPU=1 and BASIR_QWEN_4BIT=0. CUDA 4-bit mode and CPU BF16 mode have different hardware requirements.
+
+See [the integration test record](docs/qa/README.md) for coverage and remaining device checks.
+
+## Historical team notes
+
+The sections below record earlier milestones and planning. The current entry point and API are documented above.
+
+### Earlier backend handoff — Hanan (`vqa_api.py`)
 
 **Status: Implemented and tested locally**
 
@@ -118,4 +130,3 @@ Use pull requests from feature branches to main. Keep huge VizWiz JPGs, model we
 3. تشغيل الصوت: سؤال مسموع وجواب مسموع باللغتين.
 4. تقييم دقة الإجابات ثم نشر الموقع واختباره.
 5. إذا خلصت الأساسيات، نضيف وضع الكاميرا الاختياري.
->>>>>>> origin/main

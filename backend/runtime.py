@@ -94,7 +94,7 @@ class ModelRuntime:
             dtype = torch.float16 if self.device == "cuda" else torch.bfloat16
             options = {"torch_dtype": dtype, "attn_implementation": "sdpa",
                        "device_map": {"": 0 if self.device == "cuda" else "cpu"}}
-            if os.getenv("BASIR_QWEN_4BIT", "1") == "1":
+            if self.device == "cuda" and os.getenv("BASIR_QWEN_4BIT", "1") == "1":
                 options["quantization_config"] = BitsAndBytesConfig(
                     load_in_4bit=True, bnb_4bit_quant_type="nf4",
                     bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)

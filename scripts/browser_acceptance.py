@@ -1,4 +1,4 @@
-"""Run with installed Playwright + Chromium. Tests real FastAPI/BLIP in process."""
+"""Run with installed Playwright + Chromium. Tests the real FastAPI app with its configured model."""
 import io
 import os
 import json
@@ -60,8 +60,21 @@ def exercise():
             page.locator('#removeImage').click()
             buf=io.BytesIO()
             Image.new('RGB',(300,220),'blue').save(buf,format='PNG')
-            page.locator('#image').set_input_files({'name':'blue.png','mimeType':'image/png','buffer':buf.getvalue()})
+            # Use a browser File and DataTransfer, as a desktop drop would.
+            page.locator('#dropzone').evaluate("""(el, bytes) => {
+                const files = new DataTransfer();
+                files.items.add(new File([Uint8Array.from(bytes)], 'dropped.png', {type:'image/png'}));
+                el.dispatchEvent(new DragEvent('drop', {bubbles:true, cancelable:true, dataTransfer:files}));
+            }""",list(buf.getvalue()))
+            expect(page.locator('#imageName')).to_have_text('dropped.png')
+            with page.expect_file_chooser() as chooser:
+                page.locator('#replaceImage').click()
+            chooser.value.set_files({'name':'blue.png','mimeType':'image/png','buffer':buf.getvalue()})
             expect(page.locator('#imageName')).to_have_text('blue.png')
+            page.locator('#instructions').click()
+            expect(page.locator('#helpDialog')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(page.locator('#helpDialog')).not_to_be_visible()
             page.locator('#question').fill('What color is the image?')
             page.locator('#languageToggle').click()
             expect(page.locator('html')).to_have_attribute('dir','ltr')

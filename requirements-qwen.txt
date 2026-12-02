@@ -1,3 +1,4 @@
 -r requirements-integration.txt
 # Optional Qwen 4-bit CUDA backend. Validate this on the target Windows/GPU driver.
 bitsandbytes>=0.48,<1
+torchvision==0.24.1
