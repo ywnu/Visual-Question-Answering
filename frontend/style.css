@@ -692,11 +692,16 @@ h1 {
 }
 .voice-card[data-state="listening"] .orb,
 .voice-card[data-state="speaking"] .orb {
+  direction: ltr;
   animation: spin 6s linear infinite;
+  transition: filter .3s ease, transform .08s;
+}
+.voice-card[data-state="listening"] .orb {
+  filter: brightness(.90) saturate(1.06);
 }
 .voice-card[data-state="speaking"] .orb {
-  transition: transform 0.08s;
-  filter: saturate(1.25);
+  animation-direction: reverse;
+  filter: brightness(1.13) saturate(1.08);
 }
 .voice-card[data-state="success"] .orb-halo {
   background: radial-gradient(ellipse, #bba2ed9c, transparent 70%);
