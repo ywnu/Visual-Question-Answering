@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <clipPath id="sphere"><circle cx="128" cy="128" r="124"/></clipPath>
+    <radialGradient id="glass" cx=".36" cy=".28" r=".79">
+      <stop stop-color="#fcf2ff"/><stop offset=".19" stop-color="#c1cffa"/>
+      <stop offset=".42" stop-color="#a499df"/><stop offset=".66" stop-color="#727ac4"/>
+      <stop offset=".82" stop-color="#b7b8f3"/><stop offset=".93" stop-color="#7b659e"/><stop offset="1" stop-color="#554e88"/>
+    </radialGradient>
+    <linearGradient id="opal" x1="0" y1=".8" x2="1" y2=".2">
+      <stop stop-color="#6677b1"/><stop offset=".11" stop-color="#edbcff"/><stop offset=".18" stop-color="#9abfe8"/>
+      <stop offset=".29" stop-color="#fff2d3"/><stop offset=".36" stop-color="#e297ce"/><stop offset=".48" stop-color="#7a7fc8"/>
+      <stop offset=".59" stop-color="#e1d9fe"/><stop offset=".73" stop-color="#fff2f6"/><stop offset=".82" stop-color="#8fd3ed"/>
+      <stop offset=".89" stop-color="#8782c4"/><stop offset="1" stop-color="#d59cd8"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#c293d4"/><stop offset=".12" stop-color="#849ac5"/><stop offset=".23" stop-color="#d8e4ff"/>
+      <stop offset=".31" stop-color="#abb2e7"/><stop offset=".45" stop-color="#625da5"/><stop offset=".62" stop-color="#848ed6"/>
+      <stop offset=".78" stop-color="#bbb2ef"/><stop offset=".87" stop-color="#dedafa"/><stop offset="1" stop-color="#6d75ac"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2=".25">
+      <stop stop-color="#7281b6"/><stop offset=".12" stop-color="#d7e4ff"/><stop offset=".24" stop-color="#d891ce"/>
+      <stop offset=".31" stop-color="#f9dbac"/><stop offset=".4" stop-color="#a8f3f2"/><stop offset=".52" stop-color="#797ab5"/>
+      <stop offset=".64" stop-color="#d99cc9"/><stop offset=".74" stop-color="#fff3d5"/><stop offset=".82" stop-color="#a5e9f5"/>
+      <stop offset=".93" stop-color="#6884b5"/><stop offset="1" stop-color="#ffc4e2"/>
+    </linearGradient>
+    <radialGradient id="edge">
+      <stop offset=".65" stop-color="#685185" stop-opacity="0"/><stop offset=".85" stop-color="#7e5a9d" stop-opacity=".08"/>
+      <stop offset=".94" stop-color="#c1ccff" stop-opacity=".18"/><stop offset="1" stop-color="#4b4a85" stop-opacity=".5"/>
+    </radialGradient>
+    <radialGradient id="glint"><stop stop-color="white" stop-opacity=".97"/><stop offset=".28" stop-color="#fff6ff" stop-opacity=".82"/><stop offset=".66" stop-color="#fff0ff" stop-opacity=".29"/><stop offset="1" stop-color="#fff4ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rim"><stop offset=".72" stop-color="black"/><stop offset=".85" stop-color="#414141"/><stop offset=".94" stop-color="#d5d5d5"/><stop offset="1" stop-color="white"/></radialGradient>
+    <mask id="rimMask"><circle cx="128" cy="128" r="124" fill="url(#rim)"/></mask>
+    <radialGradient id="depth" cx=".32" cy=".24" r=".85"><stop stop-color="#fff4ff" stop-opacity=".36"/><stop offset=".42" stop-color="#b1a7ed" stop-opacity="0"/><stop offset=".78" stop-color="#363766" stop-opacity=".22"/><stop offset=".94" stop-color="#707abc" stop-opacity=".06"/><stop offset="1" stop-color="#4b4b81" stop-opacity=".3"/></radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="url(#glass)"/>
+  <g clip-path="url(#sphere)">
+    <g id="ribbons" transform="rotate(-37 128 128)">
+      <path fill="url(#metal)" d="M-7 48C28 13 60 58 100 63c56 6 91-40 170 10V-8H-7Z"/>
+      <path fill="url(#opal)" d="M12 22c30-13 51 33 97 34 45 1 67-31 105-25-39-15-59 13-101 13C69 43 45 5 12 22Z"/>
+      <path fill="url(#foil)" d="M-12 51C28 7 51 59 97 65c56 7 89-41 171 9-82-57-108-6-169-14C58 54 34 3-12 43Z"/>
+      <path fill="url(#metal)" d="M-15 74C25 30 62 79 109 83c55 5 99-41 162 16l-6 44c-34-76-96-53-157-43C44 111 27 58-15 100Z"/>
+      <path fill="url(#opal)" d="M-7 83c47-53 73 15 130 5 57-10 90-34 145 20-57-65-98-21-151-25C64 79 34 21-7 74Z"/>
+      <path fill="url(#foil)" d="M-6 105c32-54 59-1 106-1 62 0 102-48 168 43-46-81-87-65-152-49C57 114 35 45-6 98Z"/>
+      <path fill="url(#metal)" d="M-13 130c45-53 74 5 122-5 46-10 63-29 109-5 17 9 33 28 54 59l-4 31c-23-18-37-62-65-71-45-15-73 26-127 13-36-9-62-28-89 9Z"/>
+      <path fill="url(#opal)" d="M-10 144c31-53 66-5 113-5 45 0 66-32 108-16 28 11 37 48 64 70-24-31-34-65-65-77-43-17-70 15-112 15-46 1-74-53-108 1Z"/>
+      <path fill="url(#foil)" d="M-10 166c29-59 71-8 118-9 50-2 65-34 105-17 28 12 30 48 62 70-29-29-30-61-60-77-42-20-67 15-112 17-45 1-88-49-113 7Z"/>
+      <path fill="url(#metal)" d="M-10 184c37-45 76-4 119-11 54-9 67-39 103-19 25 14 21 39 59 74l-3 32c-35-37-43-75-70-82-32-9-49 20-92 25-51 5-80-33-116 3Z"/>
+      <path fill="url(#opal)" d="M-10 198c33-42 72-4 118-12 44-6 70-44 102-21 19 13 21 44 52 66-28-30-28-55-51-73-36-24-61 14-106 21-48 7-77-37-115 12Z"/>
+      <path fill="url(#foil)" d="M4 220c30-35 71-1 118-15 32-9 57-36 81-22 16 10 24 47 51 61-18-17-26-49-45-64-29-23-58 9-92 17-49 13-79-23-113 19Z"/>
+      <path fill="url(#opal)" d="M22 238c36-21 64 7 109-12 32-13 57-36 70-23 10 11 24 39 38 49-19-28-24-46-38-57-20-14-48 16-79 24-43 13-67-16-100 19Z"/>
+      <g stroke="url(#opal)" stroke-linecap="round">
+        <path d="M2 49C40 20 49 61 95 69s95-44 163 4M6 156c32-35 59 3 101-1s66-36 104-20" stroke-width="1.5"/>
+        <path d="M24 32c22-7 40 32 83 31M1 118c36-45 60 5 107-1M137 216c26-10 43-33 62-25" stroke-width="2"/>
+      </g>
+    </g>
+    <g mask="url(#rimMask)">
+      <use href="#ribbons" transform="translate(213 213) rotate(174) scale(.7 .68)"/>
+      <g stroke="url(#foil)" stroke-linecap="round">
+        <path d="M14 113C11 80 52 58 69 33S107 7 133 9M13 152c2 39 40 67 82 75 27 5 37 1 58-9M185 30c33 1 62 47 58 83M221 131c12-15 19-12 18 5-1 31-20 72-58 87" stroke-width="4"/>
+        <path d="M10 120C8 78 48 55 66 32M20 176c28 58 84 73 129 51M173 17c35-1 53 33 65 56M228 165c-7 30-34 56-67 67" stroke-width="1.6"/>
+      </g>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="url(#depth)"/>
+    <circle cx="128" cy="128" r="124" fill="url(#edge)"/>
+    <g fill="url(#glint)" transform="rotate(-38 128 128)">
+      <ellipse cx="92" cy="78" rx="36" ry="9"/><ellipse cx="119" cy="120" rx="41" ry="14"/>
+      <ellipse cx="161" cy="127" rx="24" ry="8"/><ellipse cx="107" cy="154" rx="21" ry="7"/>
+    </g>
+    <g transform="rotate(37 128 128)" fill="url(#glint)">
+      <ellipse cx="105" cy="117" rx="9" ry="28"/><ellipse cx="127" cy="112" rx="7" ry="20"/>
+      <ellipse cx="157" cy="187" rx="10" ry="19"/>
+    </g>
+    <circle cx="128" cy="128" r="122.8" stroke="url(#opal)" stroke-width="1.9"/>
+  </g>
+</svg>

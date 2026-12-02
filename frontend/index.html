@@ -71,6 +71,10 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M9 8c0-3 7-3 6 1-.5 2-3 2-3 5m0 3h.01" />
         </symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24">
+          <path d="M20 15a3 3 0 0 1-3 3h-6l-6 3v-4a4 4 0 0 1-2-3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+          <path d="M8 9h8m-8 4h5"/>
+        </symbol>
         <symbol id="i-globe" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="9" />
           <ellipse cx="12" cy="12" rx="4" ry="9" />
@@ -93,7 +97,7 @@
               >Basir <span class="brand-divider">|</span>
               <span lang="ar">بصير</span></span
             ><small data-i18n="brandTag"
-              >رؤية أوضح. استقلالية أكبر.</small
+              >المساعد البصري</small
             ></span
           ></a
         >
@@ -122,9 +126,7 @@
         >
           <div class="sidebar-heading">
             <div>
-              <span class="eyebrow" data-i18n="makeItYours"
-                >بصير على طريقتك</span
-              >
+
               <h2 id="settingsTitle" data-i18n="settings">الإعدادات</h2>
             </div>
             <button
@@ -179,12 +181,12 @@
                 ><small data-i18n="autoReadHint"
                   >اسمع الإجابة فور وصولها</small
                 ></label
-              ><input
+              ><span class="switch-control"><input
                 class="switch"
                 id="autoRead"
-                type="checkbox"
+                type="checkbox" role="switch"
                 data-pref="autoRead"
-              />
+              /><span class="switch-track" aria-hidden="true"></span></span>
             </div>
             <div class="setting-row">
               <label for="guidance"
@@ -192,12 +194,12 @@
                 ><small data-i18n="guidanceHint"
                   >مساعدتك في كل خطوة</small
                 ></label
-              ><input
+              ><span class="switch-control"><input
                 class="switch"
                 id="guidance"
-                type="checkbox"
+                type="checkbox" role="switch"
                 data-pref="guidance"
-              />
+              /><span class="switch-track" aria-hidden="true"></span></span>
             </div>
             <div class="setting-row">
               <label for="screenReader"
@@ -205,32 +207,32 @@
                 ><small data-i18n="screenReaderHint"
                   >منع تداخل القراءة التلقائية</small
                 ></label
-              ><input
+              ><span class="switch-control"><input
                 class="switch"
                 id="screenReader"
-                type="checkbox"
+                type="checkbox" role="switch"
                 data-pref="screenReader"
-              />
+              /><span class="switch-track" aria-hidden="true"></span></span>
             </div>
             <div class="settings-divider"></div>
             <h3 class="subheading" data-i18n="appearance">راحة بصرية</h3>
             <div class="setting-row">
               <label for="contrast" data-i18n="contrast">تباين عالٍ</label
-              ><input
+              ><span class="switch-control"><input
                 class="switch"
                 id="contrast"
-                type="checkbox"
+                type="checkbox" role="switch"
                 data-pref="contrast"
-              />
+              /><span class="switch-track" aria-hidden="true"></span></span>
             </div>
             <div class="setting-row">
               <label for="motion" data-i18n="motion">تقليل الحركة</label
-              ><input
+              ><span class="switch-control"><input
                 class="switch"
                 id="motion"
-                type="checkbox"
+                type="checkbox" role="switch"
                 data-pref="motion"
-              />
+              /><span class="switch-track" aria-hidden="true"></span></span>
             </div>
             <div class="setting-group">
               <label for="fontSize" data-i18n="fontSize">حجم النص</label
@@ -242,8 +244,6 @@
             </div>
           </div>
           <div class="sidebar-foot">
-            <svg class="icon"><use href="#i-spark" /></svg>
-            <p data-i18n="sidebarNote">تفاصيل صغيرة، تصنع فرقًا كبيرًا.</p>
             <button
               class="text-button"
               id="restartWelcome"
@@ -256,16 +256,9 @@
         <main id="main" tabindex="-1">
           <div class="workspace-header">
             <div>
-              <p class="eyebrow">
-                <span class="little-star">✦</span>
-                <span data-i18n="eyebrow">مساعدك البصري الذكي</span>
-              </p>
-              <h1 data-i18n="headline">العالم أقرب، مع بصير.</h1>
-              <p class="intro" data-i18n="intro">
-                صورة واحدة، وأسئلة كثيرة. دعنا نكتشفها معًا.
-              </p>
+              <h1 data-i18n="headline">كيف أساعدك اليوم؟</h1>
             </div>
-            <button class="button quiet history-shortcut" id="showHistory">
+            <button class="button quiet history-shortcut" id="showHistory" data-label="history">
               <svg class="icon"><use href="#i-history" /></svg
               ><span data-i18n="history">سجل الجلسة</span
               ><span class="count" id="historyCount">0</span>
@@ -281,7 +274,7 @@
               <div class="card-top">
                 <span class="mini-label"
                   ><svg class="icon"><use href="#i-spark" /></svg
-                  ><span data-i18n="withYou">بصير معك</span></span
+                  ><span data-i18n="withYou">المساعد الصوتي</span></span
                 ><span class="state-badge" id="stateBadge" data-i18n="idle"
                   >جاهز لمساعدتك</span
                 >
@@ -290,63 +283,45 @@
                 <div class="orb-halo"></div>
                 <div class="orb-ripple one"></div>
                 <div class="orb-ripple two"></div>
-                <div class="orb" id="orb">
-                  <div class="orb-swirl"></div>
-                  <div class="orb-ribbon a"></div>
-                  <div class="orb-ribbon b"></div>
-                  <div class="orb-ribbon c"></div>
-                  <div class="orb-shine"></div>
-                </div>
+                <img class="orb" id="orb" src="/assets/voice-orb.svg" width="210" height="210" alt="" />
                 <div class="orb-shadow"></div>
               </div>
               <div class="voice-copy">
                 <h2 id="voiceTitle" data-i18n="voiceHeadline">
-                  أنا هنا، لأرى معك.
+                  ماذا تريد أن تعرف عن الصورة؟
                 </h2>
                 <p id="orbDescription" data-i18n="voiceSubtitle">
-                  ارفع صورة، ثم اسألني عنها بصوتك أو بالكتابة.
+                  أضف صورة، ثم اكتب سؤالك أو استخدم الميكروفون.
                 </p>
               </div>
               <div class="voice-main-actions">
-                <button
-                  id="instructions"
-                  class="icon-button orb-secondary"
-                  data-label="instructions"
-                >
-                  <svg class="icon"><use href="#i-help" /></svg></button
-                ><button
-                  id="voiceButton"
-                  class="mic-button"
-                  data-label="askVoice"
-                  aria-describedby="voiceHint"
-                  aria-pressed="false"
-                >
-                  <svg class="icon"><use href="#i-mic" /></svg></button
-                ><button
-                  id="stopAudio"
-                  class="icon-button orb-secondary"
-                  data-label="stopAudio"
-                >
-                  <svg class="icon"><use href="#i-stop" /></svg>
-                </button>
-              </div>
-              <p class="voice-hint" id="voiceHint" data-i18n="tapToSpeak">
-                اضغط للتحدث
-              </p>
-              <div class="sound-wave" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
-                ><i></i><i></i><i></i><i></i><i></i><i></i>
+                <div class="voice-action">
+                  <button id="instructions" class="icon-button orb-secondary" data-label="instructions">
+                    <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>
+                  </button>
+                  <span aria-hidden="true" data-i18n="helpShort">مساعدة</span>
+                </div>
+                <div class="voice-action">
+                  <button id="voiceButton" class="mic-button" data-label="askVoice" aria-describedby="voiceHint" aria-pressed="false">
+                    <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+                  </button>
+                  <span id="voiceHint" data-i18n="tapToSpeak">اضغط للتحدث</span>
+                </div>
+                <div class="voice-action">
+                  <button id="stopAudio" class="icon-button orb-secondary" data-label="stopAudio">
+                    <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>
+                  </button>
+                  <span aria-hidden="true" data-i18n="stopShort">إيقاف</span>
+                </div>
               </div>
             </section>
             <section class="image-card glass" aria-labelledby="imageTitle">
               <div class="card-top">
                 <h2 id="imageTitle">
-                  <span class="step-number">01</span>
-                  <span data-i18n="yourImage">أرني ما حولك</span>
+                  <svg class="icon section-icon" aria-hidden="true"><use href="#i-image"/></svg>
+                  <span data-i18n="yourImage">أضف صورة</span>
                 </h2>
-                <span class="mini-label" data-i18n="startHere"
-                  >لنبدأ بصورة</span
-                >
+
               </div>
               <div class="dropzone" id="dropzone">
                 <div id="uploadEmpty" class="upload-empty">
@@ -392,7 +367,7 @@
                       />
                     </svg>
                   </div>
-                  <h3 data-i18n="uploadHeadline">لكل صورة حكاية</h3>
+                  <h3 data-i18n="uploadHeadline">اختر صورة من جهازك</h3>
                   <p data-i18n="dropHint">اسحب صورتك هنا أو اخترها من جهازك</p>
                   <button
                     type="button"
@@ -445,7 +420,7 @@
             >
               <div class="card-top">
                 <h2 id="questionTitle">
-                  <span class="step-number">02</span>
+                  <svg class="icon section-icon" aria-hidden="true"><use href="#i-chat"/></svg>
                   <span data-i18n="askTitle">ما الذي تريد معرفته؟</span>
                 </h2>
               </div>
@@ -595,9 +570,7 @@
     <div id="settingsBackdrop" class="settings-backdrop" hidden></div>
     <dialog id="welcomeDialog" aria-labelledby="welcomeTitle">
       <div class="welcome-art" aria-hidden="true">
-        <img src="/assets/logo.svg" alt="" width="66" height="66" /><span
-          >✦</span
-        >
+        <img src="/assets/voice-orb.svg" alt="" width="85" height="85" />
       </div>
       <p class="eyebrow" data-i18n="welcomeEyebrow">مرحبًا بك في بصير</p>
       <h2 id="welcomeTitle" data-i18n="welcomeTitle">لنرَ العالم معًا.</h2>
@@ -627,22 +600,22 @@
       <div class="setting-row">
         <label for="welcomeAutoRead" data-i18n="autoRead"
           >قراءة الإجابات تلقائيًا</label
-        ><input
-          type="checkbox"
+        ><span class="switch-control"><input
+          type="checkbox" role="switch"
           class="switch"
           id="welcomeAutoRead"
           data-pref="autoRead"
-        />
+        /><span class="switch-track" aria-hidden="true"></span></span>
       </div>
       <div class="setting-row">
         <label for="welcomeScreenReader" data-i18n="screenReader"
           >أستخدم قارئ شاشة</label
-        ><input
-          type="checkbox"
+        ><span class="switch-control"><input
+          type="checkbox" role="switch"
           class="switch"
           id="welcomeScreenReader"
           data-pref="screenReader"
-        />
+        /><span class="switch-track" aria-hidden="true"></span></span>
       </div>
       <label for="welcomeSpeed" class="range-label"
         ><span data-i18n="speed">سرعة القراءة</span

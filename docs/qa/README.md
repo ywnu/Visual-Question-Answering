@@ -21,6 +21,12 @@ The integration environment used Python 3.12 and PyTorch 2.9.1+cpu. These two qu
 - The browser used same-origin /health and /ask successfully. The previous Chrome ALPN failure could not be reproduced. Its original TLS/proxy cause is unconfirmed.
 - Eleven Python tests passed. The JavaScript syntax check passed for the interaction, voice and translation modules.
 
+## Voice panel and control revision
+
+Chromium and WebKit 26 on Linux exercised the redesigned controls in Arabic and English at all nine widths above. The check used touch events for the welcome and settings switches, Space to reverse a change, Escape to close the mobile sheet and restore focus, and the help and stop actions. The screen reader preference disabled automatic speech controls as expected. The orb stayed square in its layout box with a circular SVG silhouette, the document had no horizontal overflow, and all six tested actions had a target of at least 44 by 44 CSS pixels. A physical iPhone Safari check is still pending.
+
+The three workspace screenshots and the [mobile settings screenshot](basir-switches-390.webp) show the revised interface. The Qwen conversation screenshot below records the earlier inference test before the visual revision.
+
 ## Reproduce
 
 Run the Python tests with `python -m pytest tests -q` and JavaScript checks with `npm run check`. Run `python scripts/check_qwen.py` against a running Qwen server for the bilingual image check. For browser acceptance, install Playwright and Chromium, then run `python scripts/browser_acceptance.py`. BASIR_TEST_CHROMIUM and AXE_PATH optionally select an installed Chromium executable and a local axe-core bundle.
