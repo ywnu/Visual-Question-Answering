@@ -7,6 +7,8 @@ window.BASIR_I18N = {
     settings: "الإعدادات",
     close: "إغلاق",
     makeItYours: "بصير على طريقتك",
+    voiceSettings: "اللغة والصوت",
+    rateUnit: "من السرعة العادية",
     language: "لغة المساعد",
     voice: "الصوت",
     female: "صوت أنثوي",
@@ -162,6 +164,8 @@ window.BASIR_I18N = {
     rateLimited: "طلبات كثيرة خلال وقت قصير. حاول بعد دقيقة.",
   },
   en: {
+    voiceSettings: "Language & voice",
+    rateUnit: "times normal speed",
     skip: "Skip to main content",
     brandTag: "Visual assistant",
     sessionPrivate: "Your personal space",

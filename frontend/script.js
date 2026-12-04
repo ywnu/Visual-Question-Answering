@@ -162,12 +162,22 @@
       if (el.type === "checkbox") el.checked = v;
       else el.value = String(v);
     });
-    $("speedValue").textContent = prefs.speed + "×";
-    $("welcomeSpeedValue").textContent = prefs.speed + "×";
+    for (const input of document.querySelectorAll('[data-pref="speed"]')) renderRate(input);
     $("autoRead").disabled = $("welcomeAutoRead").disabled = prefs.screenReader;
     $("guidance").disabled = prefs.screenReader;
     applyLanguage();
+    BasirChoices.sync();
   }
+  function renderRate(input) {
+    const value = Number(input.value);
+    const formatted = new Intl.NumberFormat(prefs.language).format(value);
+    $(input.id + "Value").textContent = formatted + "×";
+    input.setAttribute("aria-valuetext", formatted + " " + t("rateUnit"));
+    input.style.setProperty("--progress", ((value - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100) + "%");
+  }
+  document.querySelectorAll('[data-pref="speed"]').forEach(input =>
+    input.addEventListener("input", () => renderRate(input)),
+  );
   function updateVoiceProvider() {
     const natural =
       speech.voiceAvailability[prefs.language + "_" + prefs.voice];
@@ -225,7 +235,7 @@
     speech.stop();
     $("welcomeAudioStatus").textContent = "";
     $("welcomeDialog").showModal();
-    $("welcomeLanguage").focus();
+    BasirChoices.focus("welcomeLanguage");
   }
   function completeWelcome() {
     speech.stop();
@@ -284,6 +294,7 @@
   }
   function closeSettings() {
     if (!$("settingsPanel").classList.contains("open")) return;
+    BasirChoices.close();
     $("settingsPanel").classList.remove("open");
     $("settingsPanel").removeAttribute("role");
     $("settingsPanel").removeAttribute("aria-modal");

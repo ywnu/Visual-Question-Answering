@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "python scripts/preview.py",
-    "check": "node --check frontend/script.js && node --check frontend/speech.js && node --check frontend/i18n.js",
+    "check": "node --check frontend/script.js && node --check frontend/choices.js && node --check frontend/speech.js && node --check frontend/i18n.js",
     "test": "python -m pytest tests -q"
   }
 }
