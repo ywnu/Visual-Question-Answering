@@ -580,6 +580,7 @@
       notify("voiceUnsupported", { error: true });
       return;
     }
+    void window.BasirOrb?.startMicMeter();
     const rec = new Recognition();
     state.recognition = rec;
     rec.lang = prefs.language === "ar" ? "ar-SA" : "en-US";
@@ -638,6 +639,7 @@
     } catch {
       state.recognition = null;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       notify("voiceError", { error: true });
     }
   });
@@ -940,6 +942,7 @@
     stopCamera();
     state.liveActive = true;
     state.liveMicEnabled = true;
+    void window.BasirOrb?.startMicMeter();
     state.liveCameraEnabled = false;
     state.liveFacing = "environment";
     $("liveQuestionText").textContent = t("liveWaitingQuestion");
@@ -950,6 +953,7 @@
     if (ready && state.liveActive) startLiveRecognition();
     else if (state.liveActive) {
       state.liveMicEnabled = false;
+      window.BasirOrb?.stopMicMeter();
       updateLiveControls();
     }
   }
