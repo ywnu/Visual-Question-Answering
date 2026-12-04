@@ -43,6 +43,11 @@
           <path d="M8 5 9 3h6l1 2h3a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2Z" />
           <circle cx="12" cy="12" r="4" />
         </symbol>
+        <symbol id="i-switch-camera" viewBox="0 0 24 24">
+          <path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/>
+          <circle cx="12" cy="13" r="4"/>
+          <path d="m8 5 2-2m-2 2 2 2m6 12-2 2m2-2-2-2"/>
+        </symbol>
         <symbol id="i-upload" viewBox="0 0 24 24">
           <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
         </symbol>
@@ -320,6 +325,14 @@
                   <span aria-hidden="true" data-i18n="stopShort">إيقاف</span>
                 </div>
               </div>
+              <button type="button" id="startLiveVision" class="live-vision-launch">
+                <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+                <span class="live-vision-launch-copy">
+                  <strong data-i18n="liveVisionCall">مكالمة بصرية مباشرة</strong>
+                  <small data-i18n="liveVisionCallHint">تحدث مع بصير عن المشهد أمامك</small>
+                </span>
+                <svg class="icon directional" aria-hidden="true"><use href="#i-arrow"/></svg>
+              </button>
             </section>
             <section class="image-card glass" aria-labelledby="imageTitle">
               <div class="card-top">
@@ -663,6 +676,52 @@
         <svg class="icon"><use href="#i-camera" /></svg
         ><span data-i18n="capture">التقاط الصورة</span>
       </button>
+    </dialog>
+    <dialog id="liveVisionDialog" class="live-vision-dialog" aria-labelledby="liveVisionTitle">
+      <div class="live-vision-header">
+        <div>
+          <p class="eyebrow" data-i18n="liveVisionEyebrow">رؤية مباشرة</p>
+          <h2 id="liveVisionTitle" data-i18n="liveVisionTitle">أنا معك، أرني ما حولك.</h2>
+        </div>
+        <span id="liveCallStatus" class="live-call-status" role="status" aria-live="polite">جارٍ تجهيز المكالمة…</span>
+      </div>
+      <div class="live-video-frame">
+        <video id="liveVideo" autoplay playsinline muted data-label="liveCameraPreview"></video>
+        <div id="liveCameraOff" class="live-camera-off" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+          <span data-i18n="liveCameraOff">الكاميرا متوقفة</span>
+        </div>
+        <span class="live-video-tag" data-i18n="liveVideoTag">بث مباشر</span>
+      </div>
+      <div class="live-transcript">
+        <section>
+          <span class="live-transcript-label" data-i18n="liveYouSaid">أنت</span>
+          <p id="liveQuestionText" dir="auto" data-i18n="liveWaitingQuestion">تحدث واسأل بصير عن المشهد.</p>
+        </section>
+        <section>
+          <span class="live-transcript-label" data-i18n="liveBasirSays">بصير</span>
+          <p id="liveAnswerText" dir="auto" data-i18n="liveWaitingAnswer">ستظهر إجابة بصير هنا.</p>
+        </section>
+      </div>
+      <div class="live-controls" role="group" aria-label="Live call controls" data-i18n-label="liveControls">
+        <button type="button" id="liveCameraToggle" class="live-control" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+          <span id="liveCameraLabel" data-i18n="liveTurnCameraOff">إيقاف الكاميرا</span>
+        </button>
+        <button type="button" id="liveFlipCamera" class="live-control" data-label="liveFlipCamera">
+          <svg class="icon" aria-hidden="true"><use href="#i-switch-camera"/></svg>
+          <span data-i18n="liveFlipCamera">تبديل الكاميرا</span>
+        </button>
+        <button type="button" id="liveMicToggle" class="live-control" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
+          <span id="liveMicLabel" data-i18n="liveMuteMic">إيقاف الميكروفون</span>
+        </button>
+        <button type="button" id="liveEndCall" class="live-control live-end-call">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          <span data-i18n="liveEndCall">إنهاء المكالمة</span>
+        </button>
+      </div>
+      <p class="live-privacy" data-i18n="livePrivacy">يبقى بث الكاميرا على جهازك. عند كل سؤال، يُرسل أحدث إطار فقط إلى نموذج التحليل.</p>
     </dialog>
     <dialog id="helpDialog" aria-labelledby="helpTitle">
       <div class="card-top">
