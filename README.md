@@ -31,6 +31,10 @@ Open the assistant in Arabic or English. Settings and first-run preferences shar
 
 Run `python scripts/check_layout.py --url http://127.0.0.1:8000` with Playwright and Chromium installed. Add `--browser webkit` for WebKit or `--screenshots docs/qa` to refresh the device captures. The test uses a fresh browser context. Set `AXE_PATH` to a local axe-core script for additional accessibility checks.
 
+### Live Vision
+
+Live Vision keeps the camera preview in the browser. When speech recognition returns a completed question, the frontend captures one current JPEG frame and sends that frame with the transcript to the existing same-origin `/ask` endpoint. Basir speaks the response through the existing `/tts` endpoint or the device voice fallback. It does not upload a continuous video stream. Camera access requires HTTPS or localhost; microphone recognition support and Arabic availability depend on the browser. The user can switch between front and rear cameras, mute the microphone, turn off the camera, or end the call. The selected model must be Qwen for bilingual Arabic/English image questions.
+
 ## Historical team notes
 
 The sections below record earlier milestones and planning. The current entry point and API are documented above.
