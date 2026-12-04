@@ -170,6 +170,9 @@
       .querySelectorAll("[data-label]")
       .forEach((el) => el.setAttribute("aria-label", t(el.dataset.label)));
     document
+      .querySelectorAll("[data-i18n-label]")
+      .forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nLabel)));
+    document
       .querySelectorAll("[data-placeholder]")
       .forEach((el) => (el.placeholder = t(el.dataset.placeholder)));
     $("languageToggle").innerHTML =
@@ -708,7 +711,11 @@
       return true;
     } catch (error) {
       if (token !== state.liveCameraToken || !state.liveActive) return false;
+      const failedStream = state.liveStream;
+      state.liveStream = null;
       state.liveCameraEnabled = false;
+      if (failedStream) failedStream.getTracks().forEach((track) => track.stop());
+      $("liveVideo").srcObject = null;
       updateLiveControls();
       const key = error.name === "NotAllowedError"
         ? "cameraDenied"
@@ -961,6 +968,7 @@
   $("liveMicToggle").addEventListener("click", () => {
     if (!state.liveActive) return;
     if (state.speaking && state.liveMicEnabled) {
+      state.liveBusy = false;
       speech.stop();
       startLiveRecognition();
       return;
