@@ -15,10 +15,19 @@
     <link rel="icon" href="/assets/basir-eye-icon.png" type="image/png" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/settings.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+      }
+    </script>
     <script src="/i18n.js" defer></script>
     <script src="/speech.js" defer></script>
     <script src="/choices.js" defer></script>
     <script src="/script.js" defer></script>
+    <script type="module" src="/orb-runtime.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main" data-i18n="skip"
@@ -294,6 +303,7 @@
                 <div class="orb-halo"></div>
                 <div class="orb-ripple one"></div>
                 <div class="orb-ripple two"></div>
+                <canvas id="basirOrbCanvas" class="basir-orb-canvas" aria-hidden="true" hidden></canvas>
                 <img class="orb" id="orb" src="/assets/voice-orb.svg" width="210" height="210" alt="" />
                 <div class="orb-shadow"></div>
               </div>
