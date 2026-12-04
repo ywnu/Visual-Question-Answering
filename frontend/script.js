@@ -698,6 +698,7 @@
           if (!state.liveActive || state.liveStream !== stream) return;
           state.liveStream = null;
           state.liveCameraEnabled = false;
+          state.liveMicEnabled = false;
           $("liveVideo").srcObject = null;
           stopLiveRecognition();
           updateLiveControls();
@@ -714,6 +715,7 @@
       const failedStream = state.liveStream;
       state.liveStream = null;
       state.liveCameraEnabled = false;
+      state.liveMicEnabled = false;
       if (failedStream) failedStream.getTracks().forEach((track) => track.stop());
       $("liveVideo").srcObject = null;
       updateLiveControls();
@@ -799,7 +801,9 @@
     } catch {
       state.liveRecognition = null;
       state.liveListening = false;
+      state.liveMicEnabled = false;
       renderState();
+      updateLiveControls();
       setLiveStatus(t("voiceError"));
     }
   }
