@@ -82,6 +82,7 @@
     else rotationFrame = previousFrame = velocity = 0;
   }
   function updateOrbMotion(value) {
+    window.BasirOrb?.setReducedMotion(prefs.motion || motionPreference.matches || document.hidden);
     if (prefs.motion || motionPreference.matches || document.hidden) {
       cancelAnimationFrame(rotationFrame);
       rotationFrame = previousFrame = velocity = targetVelocity = 0;
@@ -104,6 +105,9 @@
     $("voiceCard").dataset.state = value;
     $("voiceCard").toggleAttribute("data-processing", state.baseState === "processing");
     updateOrbMotion(value);
+    window.BasirOrb?.setState(
+      ["idle", "listening", "processing", "speaking"].includes(value) ? value : "idle",
+    );
     $("stateBadge").textContent = t(value);
     $("voiceButton").setAttribute("aria-pressed", String(state.listening || state.liveListening));
     $("voiceButton").setAttribute(
@@ -115,14 +119,25 @@
     );
     $("voiceButton").disabled = state.baseState === "processing";
   }
+  window.addEventListener("basir-orb-ready", () => {
+    const visibleState = $("voiceCard").dataset.state;
+    window.BasirOrb?.setState(
+      ["idle", "listening", "processing", "speaking"].includes(visibleState)
+        ? visibleState
+        : "idle",
+    );
+    window.BasirOrb?.setReducedMotion(prefs.motion || motionPreference.matches || document.hidden);
+  });
   const speech = new BasirSpeech({
     getPrefs: () => prefs,
     onState: (value) => {
       state.speaking = value;
       renderState();
     },
-    onLevel: (value) =>
-      $("voiceCard").style.setProperty("--audio-level", String(value)),
+    onLevel: (value) => {
+      $("voiceCard").style.setProperty("--audio-level", String(value));
+      window.BasirOrb?.setSpeechLevel(value);
+    },
     onNotice: (key) => {
       if ($("welcomeDialog").open) $("welcomeAudioStatus").textContent = t(key);
       else if (state.statusKey) {
@@ -230,6 +245,7 @@
       rec.abort();
     }
     state.listening = false;
+    window.BasirOrb?.stopMicMeter();
     renderState();
   }
   function changePreference(key, value) {
@@ -576,6 +592,7 @@
       if (state.recognition !== rec) return;
       state.listening = true;
       setState("idle");
+      void window.BasirOrb?.startMicMeter();
       announce(t("listening"));
     };
     rec.onresult = (event) => {
@@ -591,6 +608,7 @@
       if (state.recognition !== rec) return;
       failed = true;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       const key =
         event.error === "not-allowed" || event.error === "service-not-allowed"
           ? "voiceDenied"
@@ -605,6 +623,7 @@
       if (state.recognition !== rec) return;
       state.recognition = null;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       renderState();
       if (final) {
         notify("voiceCaptured");
@@ -732,6 +751,7 @@
     const rec = state.liveRecognition;
     state.liveRecognition = null;
     state.liveListening = false;
+    window.BasirOrb?.stopMicMeter();
     if (rec) {
       rec.onend = null;
       rec.onerror = null;
@@ -758,6 +778,7 @@
       if (state.liveRecognition !== rec) return;
       state.liveListening = true;
       renderState();
+      void window.BasirOrb?.startMicMeter();
       setLiveStatus(t("liveListening"));
     };
     rec.onresult = (event) => {
@@ -780,7 +801,10 @@
     rec.onerror = (event) => {
       if (state.liveRecognition !== rec) return;
       const denied = event.error === "not-allowed" || event.error === "service-not-allowed";
-      if (event.error !== "no-speech" && event.error !== "aborted") state.liveMicEnabled = false;
+      if (event.error !== "no-speech" && event.error !== "aborted") {
+        state.liveMicEnabled = false;
+        window.BasirOrb?.stopMicMeter();
+      }
       updateLiveControls();
       setLiveStatus(t(denied ? "liveMicDenied" : event.error === "network" ? "voiceNetwork" : "voiceError"));
     };
@@ -799,6 +823,7 @@
     } catch {
       state.liveRecognition = null;
       state.liveListening = false;
+      window.BasirOrb?.stopMicMeter();
       renderState();
       setLiveStatus(t("voiceError"));
     }
