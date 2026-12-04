@@ -1908,3 +1908,180 @@ button { transition: background-color .16s, border-color .16s, box-shadow .16s, 
 @media (prefers-reduced-motion: reduce) {
   .orb { transform: none; }
 }
+
+
+/* Live Vision: preserve the existing Basir palette and responsive rhythm. */
+.live-vision-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(100%, 340px);
+  min-height: 64px;
+  margin: 13px auto 0;
+  padding: 10px 17px;
+  border: 1px solid #d5c2e8;
+  border-radius: 18px;
+  color: var(--purple-dark);
+  background: linear-gradient(120deg, #fffdfd, #f0e8fa);
+  box-shadow: 0 5px 18px #76539b14, inset 0 1px #fff;
+  text-align: start;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.live-vision-launch:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px #76539b20, inset 0 1px #fff;
+}
+.live-vision-launch > .icon { width: 25px; height: 25px; flex: 0 0 auto; }
+.live-vision-launch-copy { display: grid; gap: 1px; flex: 1; }
+.live-vision-launch-copy strong { font-size: .91rem; font-weight: 700; }
+.live-vision-launch-copy small { color: var(--muted); font-size: .72rem; line-height: 1.5; }
+.live-vision-dialog {
+  width: min(820px, calc(100% - 24px));
+  padding: clamp(16px, 3vw, 28px);
+}
+.live-vision-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 15px;
+}
+.live-vision-header .eyebrow { margin-bottom: 2px; }
+.live-vision-header h2 { font-size: clamp(1.05rem, 2.8vw, 1.45rem); }
+.live-call-status {
+  flex: 0 1 auto;
+  max-width: 45%;
+  padding: 6px 11px;
+  border: 1px solid #dfd2eb;
+  border-radius: 999px;
+  background: #fff9;
+  color: var(--purple-dark);
+  font-size: .78rem;
+  text-align: center;
+}
+.live-video-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #211a2c;
+  box-shadow: 0 9px 28px #30233d22;
+}
+#liveVideo {
+  display: block;
+  width: 100%;
+  max-height: 52svh;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #211a2c;
+}
+.live-camera-off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  background: #292033;
+  font-size: .9rem;
+}
+.live-camera-off .icon { width: 34px; height: 34px; }
+.live-camera-off[hidden] { display: none; }
+.live-video-tag {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: white;
+  background: #34243dcc;
+  font: 700 .68rem/1.4 "DM Sans", sans-serif;
+  letter-spacing: .04em;
+}
+.live-transcript {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.live-transcript section {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #e4d9ee;
+  border-radius: 15px;
+  background: #fff9;
+}
+.live-transcript-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--purple-dark);
+  font-size: .76rem;
+  font-weight: 700;
+}
+.live-transcript p {
+  min-height: 2.8em;
+  color: var(--ink);
+  font-size: .84rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.live-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+.live-control {
+  display: flex;
+  min-width: 0;
+  min-height: 68px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 5px;
+  border: 1px solid #dfd4e9;
+  border-radius: 15px;
+  color: #49375e;
+  background: #fff;
+  font-size: .76rem;
+  line-height: 1.45;
+}
+.live-control .icon { width: 21px; height: 21px; }
+.live-control[aria-pressed="true"] {
+  border-color: #bca3d7;
+  background: #f4eefb;
+  color: var(--purple-dark);
+}
+.live-control.live-end-call {
+  border-color: #edcbd5;
+  color: #9d2f50;
+  background: #fff0f3;
+}
+.live-privacy {
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: .72rem;
+  line-height: 1.7;
+  text-align: center;
+}
+.high-contrast .live-vision-launch,
+.high-contrast .live-control,
+.high-contrast .live-transcript section { border-color: #665575; }
+.high-contrast .live-call-status { border-color: #665575; color: #39274a; }
+@media (max-width: 520px) {
+  .live-vision-dialog { padding: 14px; border-radius: 21px; }
+  .live-vision-header { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .live-call-status { max-width: 100%; }
+  .live-transcript { grid-template-columns: 1fr; gap: 8px; }
+  .live-transcript p { min-height: 0; }
+  .live-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .live-control { min-height: 62px; }
+  #liveVideo { max-height: 42svh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-vision-launch { transition: none; }
+  .live-vision-launch:hover { transform: none; }
+}
