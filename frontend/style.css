@@ -2096,3 +2096,10 @@ button { transition: background-color .16s, border-color .16s, box-shadow .16s, 
 .live-privacy, .live-control, .live-call-status, .live-transcript-label { font-size: .88rem; }
 .live-transcript p { font-size: 1rem; }
 .live-video-tag[hidden] { display: none; }
+#liveHistory { margin-block-start: .8rem; }
+#liveHistory summary, .live-talk { min-height: 44px; align-content: center; color: var(--purple-dark); font-weight: 650; cursor: pointer; }
+.live-talk { padding-inline: 1rem; border-radius: 12px; margin-top: .65rem; background: #ebe1f5; }
+#liveTurns { max-height: 16rem; overflow: auto; padding-inline-start: 1.6rem; }
+#liveTurns li { padding: .65rem .4rem; border-block-start: 1px solid #d4c8df; overflow-wrap: anywhere; }
+#liveTurns p { margin: .2rem 0; }
+#liveTurns small { color: var(--muted); }

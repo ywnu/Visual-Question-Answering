@@ -104,12 +104,14 @@ class ModelRuntime:
         self.status = "ready"
         self.error_code = None
 
-    def answer(self, image, question, language=None):
+    def answer(self, image, question, language=None, prior=None):
         if not self._lock.acquire(blocking=False):
             raise ModelFailure("busy", 429)
         try:
             if not self.ready:
                 raise ModelFailure("model_not_ready")
+            if prior is not None and self.active != "qwen":
+                raise ModelFailure("live_requires_qwen")
             detected = "ar" if re.search(r"[\u0600-\u06ff]", question) else "en"
             language = language or detected
             if self.active == "blip" and (language == "ar" or detected == "ar"):
@@ -119,7 +121,7 @@ class ModelRuntime:
                     from models.blip_model import generate_answer
                     result = generate_answer(self.processor, self.model, image, question, self.device)
                 else:
-                    result = self._qwen_answer(image, question, language)
+                    result = self._qwen_answer(image, question, language, prior)
                 if not isinstance(result, str) or not result.strip():
                     raise ModelFailure("invalid_answer", 502)
                 return result.strip(), language
@@ -136,14 +138,20 @@ class ModelRuntime:
         finally:
             self._lock.release()
 
-    def _qwen_answer(self, image, question, language):
+    def _qwen_answer(self, image, question, language, prior=None):
         import torch
         instruction = ("You are Basir, a visual assistant. Answer only from visible image evidence. "
                        "Do not invent text, objects or details. If unclear, say you cannot tell. "
                        "Keep the answer concise. Respond only in " + ("Arabic." if language == "ar" else "English."))
-        messages = [{"role": "system", "content": [{"type": "text", "text": instruction}]},
-                    {"role": "user", "content": [{"type": "image", "image": image},
-                                                  {"type": "text", "text": question}]}]
+        if prior:
+            instruction += (" Previous turns refer to earlier frames. Resolve follow-up references "
+                            "from the dialogue and use the newest image for the current scene.")
+        messages = [{"role": "system", "content": [{"type": "text", "text": instruction}]}]
+        for turn in prior or []:
+            for role, field in (("user", "question"), ("assistant", "answer")):
+                messages.append({"role": role, "content": [{"type": "text", "text": turn[field]}]})
+        messages.append({"role": "user", "content": [
+            {"type": "image", "image": image}, {"type": "text", "text": question}]})
         inputs = self.processor.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
                                                     return_dict=True, return_tensors="pt").to(self.device)
         with torch.inference_mode():

@@ -6,6 +6,7 @@ import asyncio
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from io import BytesIO
+import json
 import logging
 import os
 from pathlib import Path
@@ -130,9 +131,29 @@ def config():
     return {"voices": voice_config(), "max_image_bytes": MAX_IMAGE_BYTES}
 
 
+def parse_live_context(raw):
+    if not raw:
+        return []
+    try:
+        if len(raw) > 6500:
+            raise ValueError
+        turns = json.loads(raw)
+        if not isinstance(turns, list) or len(turns) > 3:
+            raise ValueError
+        for turn in turns:
+            if not isinstance(turn, dict) or set(turn) != {"question", "answer"}:
+                raise ValueError
+            for field in ("question", "answer"):
+                if not isinstance(turn[field], str) or len(turn[field]) > 900:
+                    raise ValueError
+        return turns
+    except (ValueError, RecursionError):
+        raise HTTPException(422, detail={"code": "invalid_context"}) from None
+
+
 @app.post("/ask")
 async def ask_question(question: str = Form(...), image: UploadFile = File(...), language: Optional[str] = Form(None),
-                       mode: Optional[str] = Form(None)):
+                       mode: Optional[str] = Form(None), context: Optional[str] = Form(None)):
     question = question.strip()
     if not question:
         raise HTTPException(400, detail={"code": "empty_question"})
@@ -142,6 +163,7 @@ async def ask_question(question: str = Form(...), image: UploadFile = File(...),
         raise HTTPException(422, detail={"code": "language_unavailable"})
     if mode == "live" and runtime.active != "qwen":
         raise HTTPException(503, detail={"code": "live_requires_qwen"})
+    prior = parse_live_context(context) if mode == "live" else []
     content = await image.read(MAX_IMAGE_BYTES + 1)
     await image.close()
     if len(content) > MAX_IMAGE_BYTES:
@@ -159,7 +181,8 @@ async def ask_question(question: str = Form(...), image: UploadFile = File(...),
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise HTTPException(400, detail={"code": "invalid_image"}) from None
     try:
-        answer, answer_language = await run_in_threadpool(runtime.answer, rgb, question, language)
+        args = (rgb, question, language, prior) if mode == "live" else (rgb, question, language)
+        answer, answer_language = await run_in_threadpool(runtime.answer, *args)
     except ModelFailure as error:
         raise HTTPException(error.status, detail={"code": error.code}) from None
     finally:

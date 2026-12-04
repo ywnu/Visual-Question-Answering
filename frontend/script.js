@@ -50,6 +50,14 @@
     liveMicEnabled: false,
     liveMicStream: null,
     liveMicToken: 0,
+    liveTurns: [],
+    livePlayback: 0,
+    liveVoiceEpoch: 0,
+    liveLastSound: 0,
+    liveMeterStop: null,
+    liveSpeechAt: 0,
+    liveLoudSamples: 0,
+    liveStarted: 0,
     liveListening: false,
     liveRecognition: null,
     liveRestartTimer: 0,
@@ -121,11 +129,17 @@
     getPrefs: () => prefs,
     onState: (value) => {
       state.speaking = value;
+      if (value && state.liveActive) {
+        state.liveSpeechAt = performance.now();
+        state.liveLoudSamples = 0;
+        setLiveStatus(t("liveSpeaking"));
+      }
       renderState();
     },
     onLevel: (value) =>
       $("voiceCard").style.setProperty("--audio-level", String(value)),
     onNotice: (key) => {
+      if (state.liveActive) { setLiveStatus(t(key)); return; }
       if ($("welcomeDialog").open) $("welcomeAudioStatus").textContent = t(key);
       else if (state.statusKey) {
         $("voiceProvider").textContent = t(key);
@@ -660,6 +674,8 @@
     $("liveMicToggle").disabled = !isSecureContext;
   }
   function releaseLiveMic() {
+    state.liveMeterStop?.();
+    state.liveMeterStop = null;
     state.liveMicToken++;
     state.liveMicEnabled = false;
     stopLiveRecognition();
@@ -679,6 +695,15 @@
         return;
       }
       state.liveMicStream = stream;
+      state.liveMeterStop = BasirMicMeter(stream, level => {
+        const now = performance.now();
+        if (level > .035) state.liveLastSound = now;
+        if (state.liveListening) $("liveVisionDialog").style.setProperty("--mic-level", Math.min(1, level * 5));
+        if (!state.speaking || !state.livePlayback || now - state.liveSpeechAt < 650) return;
+        if (stream.getAudioTracks()[0]?.getSettings().echoCancellation !== true) return;
+        state.liveLoudSamples = level > .13 ? state.liveLoudSamples + 1 : 0;
+        if (state.liveLoudSamples >= 3) interruptLiveSpeech();
+      });
       state.liveMicEnabled = true;
       stream.getAudioTracks()[0].addEventListener("ended", () => {
         if (state.liveMicStream !== stream) return;
@@ -781,7 +806,7 @@
   }
   function startLiveRecognition() {
     if (!state.liveActive || !state.liveMicEnabled || !state.liveCameraEnabled ||
-        state.liveBusy || state.liveRecognition) return;
+        state.liveBusy || state.liveRecognition || state.livePlayback || state.speaking) return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition || !isSecureContext) {
       releaseLiveMic();
@@ -799,6 +824,7 @@
       renderState();
       setLiveStatus(t("liveListening"));
     };
+    rec.onspeechstart = () => { state.liveLastSound = performance.now(); };
     rec.onresult = (event) => {
       if (state.liveRecognition !== rec) return;
       let interim = "";
@@ -813,7 +839,7 @@
         const question = finalText.trim();
         $("liveQuestionText").textContent = question;
         stopLiveRecognition();
-        void askLiveQuestion(question);
+        if (!handleLiveCommand(question)) void askLiveQuestion(question);
       }
     };
     rec.onerror = (event) => {
@@ -844,6 +870,68 @@
       setLiveStatus(t("voiceError"));
     }
   }
+  function handleLiveCommand(text) {
+    const command = text.toLowerCase().replace(/[َ-ْ؟?!.،,]/g, "").trim();
+    if (["end call", "end the call", "انه المكالمة", "أنهِ المكالمة", "أنهي المكالمة", "أنه المكالمة"].includes(command)) {
+      endLiveCall();
+      return true;
+    }
+    if (["switch camera", "flip camera", "بدل الكاميرا", "تبديل الكاميرا"].includes(command)) {
+      $("liveFlipCamera").click();
+      return true;
+    }
+    if (["mute microphone", "mute mic", "اكتم الميكروفون", "اكتم المايك"].includes(command)) {
+      releaseLiveMic();
+      setLiveStatus(t("liveMicPaused"));
+      return true;
+    }
+    return false;
+  }
+  function scheduleListening() {
+    clearTimeout(state.liveRestartTimer);
+    if (state.liveActive) state.liveRestartTimer = setTimeout(startLiveRecognition, 450);
+  }
+  function interruptLiveSpeech() {
+    if (!state.livePlayback) return;
+    state.liveVoiceEpoch++;
+    state.livePlayback = 0;
+    speech.stop();
+    $("liveInterrupt").hidden = true;
+    setLiveStatus(t("liveReady"));
+    if (!state.liveMicEnabled) void acquireLiveMic();
+    else scheduleListening();
+  }
+  async function speakInCall(text, language, guidance = false) {
+    if (prefs.screenReader || (guidance && !prefs.guidance)) return;
+    stopLiveRecognition();
+    const epoch = ++state.liveVoiceEpoch;
+    state.livePlayback = epoch;
+    $("liveInterrupt").hidden = false;
+    try { await speech.speak(text, { manual: true, language }); }
+    finally {
+      if (state.livePlayback === epoch) {
+        state.livePlayback = 0;
+        $("liveInterrupt").hidden = true;
+        if (state.liveActive) scheduleListening();
+      }
+    }
+  }
+  function appendLiveTurn(item) {
+    state.liveTurns.push(item);
+    if (state.liveTurns.length > 30) state.liveTurns.shift();
+    const row = document.createElement("li");
+    for (const value of [item.question, item.answer]) {
+      const paragraph = document.createElement("p");
+      paragraph.dir = "auto";
+      paragraph.textContent = value;
+      row.append(paragraph);
+    }
+    const time = document.createElement("small");
+    time.textContent = t("liveLatency") + " · " + (item.elapsed / 1000).toLocaleString(prefs.language, {maximumFractionDigits: 1}) + " " + t("liveSeconds");
+    row.append(time);
+    $("liveTurns").append(row);
+    if ($("liveTurns").children.length > 30) $("liveTurns").firstElementChild.remove();
+  }
   function captureLiveFrame() {
     const video = $("liveVideo");
     if (!state.liveCameraEnabled || !video.videoWidth || !video.videoHeight)
@@ -865,6 +953,8 @@
       setLiveStatus(t("liveNoCameraFrame"));
       return;
     }
+    if (state.livePlayback) interruptLiveSpeech();
+    const started = performance.now();
     state.liveBusy = true;
     updateLiveControls();
     $("liveQuestionText").textContent = question;
@@ -888,6 +978,9 @@
       payload.append("question", question.slice(0, 1000));
       payload.append("language", language);
       payload.append("mode", "live");
+      payload.append("context", JSON.stringify(state.liveTurns.slice(-3).map(turn => ({
+        question: turn.question.slice(0, 900), answer: turn.answer.slice(0, 900)
+      }))));
       const response = await fetch("/ask", {
         method: "POST",
         body: payload,
@@ -913,6 +1006,8 @@
         time: Date.now(),
         model: data.model || "",
       };
+      item.elapsed = performance.now() - started;
+      appendLiveTurn(item);
       state.answer = item;
       state.history.push(item);
       $("liveAnswerText").textContent = item.answer;
@@ -929,15 +1024,18 @@
       }).format(item.time);
       renderHistory();
       setState("success");
-      setLiveStatus(t("liveSpeaking"));
-      await speech.speak(item.answer, { manual: true, language: answerLanguage });
+      setLiveStatus(t("liveReady"));
+      if (prefs.screenReader) $("liveCallStatus").textContent = item.answer;
+      state.liveBusy = false;
+      updateLiveControls();
+      await speakInCall(item.answer, answerLanguage);
     } catch (error) {
       if (!state.liveActive || state.liveRequest !== controller) return;
       if (controller.signal.reason === "timeout") { setLiveStatus(t("timeout")); return; }
       const key = error.message === "liveCameraOff" ? "liveNoCameraFrame" :
         window.BASIR_I18N.en[error.message] ? error.message : "liveQuestionError";
       setLiveStatus(t(key));
-      await speech.speak(t(key), { manual: true });
+      await speakInCall(t(key), prefs.language, true);
     } finally {
       clearTimeout(timer);
       if (state.liveRequest !== controller) return;
@@ -946,7 +1044,7 @@
       if (state.liveActive) {
         updateLiveControls();
         setState("idle");
-        if (state.liveMicEnabled && state.liveCameraEnabled) startLiveRecognition();
+        scheduleListening();
       }
     }
   }
@@ -961,6 +1059,11 @@
     stopRecognition();
     stopCamera();
     state.liveActive = true;
+    state.liveStarted++;
+    state.liveTurns = [];
+    $("liveTurns").replaceChildren();
+    $("liveHistory").open = false;
+    const call = state.liveStarted;
     state.liveMicEnabled = false;
     state.liveCameraEnabled = false;
     state.liveFacing = "environment";
@@ -969,12 +1072,18 @@
     $("liveAnswerText").textContent = t("liveWaitingAnswer");
     $("liveVisionDialog").showModal();
     updateLiveControls();
-    const [ready] = await Promise.all([openLiveCamera(state.liveFacing), acquireLiveMic()]);
-    if (ready && state.liveActive) startLiveRecognition();
+    const guide = speakInCall(t("liveStartGuide"), prefs.language, true);
+    const [ready] = await Promise.all([openLiveCamera(state.liveFacing), acquireLiveMic(), guide]);
+    if (ready && state.liveActive && state.liveStarted === call) scheduleListening();
   }
   function endLiveCall(restoreFocus = true) {
     if (!state.liveActive && !$("liveVisionDialog").open) return;
     state.liveActive = false;
+    state.livePlayback = 0;
+    state.liveVoiceEpoch++;
+    state.liveTurns = [];
+    $("liveTurns").replaceChildren();
+    $("liveInterrupt").hidden = true;
     state.liveMicEnabled = false;
     state.liveBusy = false;
     clearTimeout(state.liveRestartTimer);
@@ -987,7 +1096,11 @@
     speech.stop();
     if ($("liveVisionDialog").open) $("liveVisionDialog").close();
     setState("idle");
-    if (restoreFocus) $("startLiveVision").focus();
+    if (restoreFocus) {
+      $("startLiveVision").focus();
+      announce(t("liveEndGuide"));
+      if (!prefs.screenReader) void speech.speak(t("liveEndGuide"));
+    }
   }
   $("liveAskForm").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1020,17 +1133,12 @@
   });
   $("liveMicToggle").addEventListener("click", () => {
     if (!state.liveActive) return;
-    if (state.speaking && state.liveMicEnabled) {
-      state.liveBusy = false;
-      speech.stop();
-      startLiveRecognition();
-      return;
-    }
     if (state.liveMicEnabled) {
       releaseLiveMic();
       setLiveStatus(t("liveMicPaused"));
     } else void acquireLiveMic();
   });
+  $("liveInterrupt").addEventListener("click", interruptLiveSpeech);
   $("liveEndCall").addEventListener("click", () => endLiveCall());
   $("liveVisionDialog").addEventListener("cancel", (event) => {
     event.preventDefault();

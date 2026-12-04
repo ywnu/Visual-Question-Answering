@@ -18,6 +18,7 @@
     <script src="/i18n.js" defer></script>
     <script src="/speech.js" defer></script>
     <script src="/choices.js" defer></script>
+    <script src="/live-audio.js" defer></script>
     <script src="/script.js" defer></script>
   </head>
   <body>
@@ -726,6 +727,9 @@
           <span data-i18n="liveEndCall">إنهاء المكالمة</span>
         </button>
       </div>
+      <button type="button" class="live-talk" id="liveInterrupt" hidden data-i18n="liveInterrupt">مقاطعة بصير والتحدّث</button>
+      <details id="liveHistory"><summary data-i18n="liveHistory">محادثة هذه المكالمة</summary><ol id="liveTurns"></ol></details>
+      <p class="live-privacy" data-i18n="liveLimits"></p>
       <p class="live-privacy" data-i18n="livePrivacy">يبقى بث الكاميرا على جهازك. عند كل سؤال، يُرسل أحدث إطار فقط إلى نموذج التحليل.</p>
     </dialog>
     <dialog id="helpDialog" aria-labelledby="helpTitle">
