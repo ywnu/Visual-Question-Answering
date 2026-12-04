@@ -260,15 +260,17 @@ if (canvas && fallback && stageElement) {
       controller.setReducedMotion(reducedMotion);
       controller.setState(currentState);
 
-      resize();
       canvas.hidden = false;
       fallback.hidden = true;
       stageElement.classList.add("orb-ready");
+      resize();
       window.dispatchEvent(new CustomEvent("basir-orb-ready"));
       startLoop();
     } catch (error) {
       console.warn("Basir Orb: V12 could not be loaded; using the SVG fallback.", error);
       stopLoop();
+      stopMicMeter();
+      window.BasirOrb = null;
       canvas.hidden = true;
       fallback.hidden = false;
       stageElement.classList.remove("orb-ready");
