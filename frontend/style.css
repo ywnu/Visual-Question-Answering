@@ -596,6 +596,19 @@ h1 {
   transition: filter .34s ease, transform .12s ease;
   transform: scale(calc(1 + var(--audio-level, 0) * .075));
 }
+.basir-orb-canvas {
+  display: block;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(158px, 15vw, 210px);
+  height: clamp(158px, 15vw, 210px);
+  z-index: 1;
+  pointer-events: none;
+}
+.voice-card.orb-ready .orb {
+  display: none;
+}
 .orb-halo {
   position: absolute;
   width: min(90%, 330px);
