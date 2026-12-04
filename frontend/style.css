@@ -590,7 +590,10 @@ h1 {
   z-index: 1;
   user-select: none;
   pointer-events: none;
-  animation: float 7s ease-in-out infinite;
+  direction: ltr;
+  rotate: var(--orb-angle, 0deg);
+  animation: float 9s ease-in-out infinite;
+  transition: filter .34s ease, transform .12s ease;
   transform: scale(calc(1 + var(--audio-level, 0) * .075));
 }
 .orb-halo {
@@ -685,22 +688,21 @@ h1 {
 .voice-card[data-state="listening"] .mic-button {
   background: #603493;
 }
-.voice-card[data-state="processing"] .orb {
-  animation:
-    float 3s ease-in-out infinite,
-    spin 10s linear infinite;
+.voice-card:is([data-state="processing"], [data-state="listening"], [data-state="speaking"]) .orb {
+  animation-play-state: paused;
 }
-.voice-card[data-state="listening"] .orb,
-.voice-card[data-state="speaking"] .orb {
-  direction: ltr;
-  animation: spin 6s linear infinite;
-  transition: filter .3s ease, transform .08s;
+.voice-card[data-processing] .orb-ripple.one {
+  width: auto; height: 94%; aspect-ratio: 1;
+  opacity: .72;
+  border: 1.5px dashed transparent;
+  border-block-start-color: #9175ad;
+  border-block-end-color: #9175ad;
+  animation: spin 4s linear infinite;
 }
 .voice-card[data-state="listening"] .orb {
   filter: brightness(.90) saturate(1.06);
 }
 .voice-card[data-state="speaking"] .orb {
-  animation-direction: reverse;
   filter: brightness(1.13) saturate(1.08);
 }
 .voice-card[data-state="success"] .orb-halo {

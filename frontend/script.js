@@ -58,6 +58,28 @@
       notify("storageUnavailable", { speak: false });
     }
   }
+  // Keep the orb's angular position when a conversation changes direction.
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+  let angle = 0, velocity = 0, targetVelocity = 0, rotationFrame = 0, previousFrame = 0;
+  function rotateOrb(now) {
+    const dt = previousFrame ? Math.min(0.05, (now - previousFrame) / 1000) : 0;
+    previousFrame = now;
+    velocity += (targetVelocity - velocity) * (1 - Math.exp(-dt * 9));
+    angle = (angle + velocity * dt) % 360;
+    $("orb").style.setProperty("--orb-angle", angle + "deg");
+    if (targetVelocity || Math.abs(velocity) > 0.5) rotationFrame = requestAnimationFrame(rotateOrb);
+    else rotationFrame = previousFrame = velocity = 0;
+  }
+  function updateOrbMotion(value) {
+    if (prefs.motion || motionPreference.matches || document.hidden) {
+      cancelAnimationFrame(rotationFrame);
+      rotationFrame = previousFrame = velocity = targetVelocity = 0;
+      return;
+    }
+    targetVelocity = { listening: 56, speaking: -56, processing: 22 }[value] || 0;
+    if (!rotationFrame && targetVelocity) rotationFrame = requestAnimationFrame(rotateOrb);
+  }
+  motionPreference.addEventListener("change", () => updateOrbMotion($("voiceCard").dataset.state));
   function setState(next) {
     state.baseState = next;
     renderState();
@@ -69,6 +91,8 @@
         ? "speaking"
         : state.baseState;
     $("voiceCard").dataset.state = value;
+    $("voiceCard").toggleAttribute("data-processing", state.baseState === "processing");
+    updateOrbMotion(value);
     $("stateBadge").textContent = t(value);
     $("voiceButton").setAttribute("aria-pressed", String(state.listening));
     $("voiceButton").setAttribute(
@@ -515,8 +539,9 @@
   });
   $("voiceButton").addEventListener("click", () => {
     speech.stop();
-    if (state.listening) {
-      state.recognition?.stop();
+    if (state.recognition) {
+      if (state.listening) state.recognition.stop();
+      else stopRecognition();
       return;
     }
     const Recognition =
@@ -841,6 +866,7 @@
     if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
   });
   document.addEventListener("visibilitychange", () => {
+    updateOrbMotion($("voiceCard").dataset.state);
     if (document.hidden) {
       stopRecognition();
       speech.stop();

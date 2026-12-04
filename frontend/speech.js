@@ -38,6 +38,8 @@ window.BasirSpeech = class {
     window.speechSynthesis?.cancel();
     this.utterance = null;
     cancelAnimationFrame(this.frame);
+    this.disconnectAnalyzer?.();
+    this.disconnectAnalyzer = null;
     this.onLevel(0);
     this.resolveSpeech?.(false);
     this.resolveSpeech = null;
@@ -78,37 +80,48 @@ window.BasirSpeech = class {
         });
         if (!response.ok) throw new Error("tts");
         const blob = await response.blob();
-        clearTimeout(this.watchdog);
         if (token !== this.token) return false;
+        clearTimeout(this.watchdog);
         this.objectUrl = URL.createObjectURL(blob);
         this.audio = new Audio(this.objectUrl);
         const audio = this.audio;
         const done = new Promise((resolve) => {
           this.resolveSpeech = resolve;
-          audio.onended = () => {
-            if (token === this.token) {
-              this.onState(false);
-              cancelAnimationFrame(this.frame);
-              this.onLevel(0);
-              URL.revokeObjectURL(this.objectUrl);
-              this.objectUrl = null;
-              resolve(true);
-            }
+          const setPlaying = (playing) => {
+            if (token !== this.token) return;
+            this.onState(playing);
+            if (!playing) this.onLevel(0);
           };
-          audio.onerror = () => resolve(false);
+          audio.onplaying = () => setPlaying(true);
+          audio.onwaiting = audio.onpause = () => setPlaying(false);
+          audio.onended = () => { setPlaying(false); resolve(true); };
+          audio.onerror = () => { setPlaying(false); resolve(false); };
         });
         await audio.play();
-        this.onState(true);
-        this.analyze(audio);
-        return await done;
-      } catch (error) {
-        clearTimeout(this.watchdog);
         if (token !== this.token) return false;
+        this.analyze(audio);
+        const completed = await done;
+        if (token !== this.token) return false;
+        if (!completed) throw new Error("audio-playback");
+        return true;
+      } catch (error) {
+        if (token !== this.token) return false;
+        clearTimeout(this.watchdog);
         if (error.name === "NotAllowedError") {
           this.onNotice("audioBlocked");
           return false;
         }
         this.onNotice("voiceFallback");
+      } finally {
+        if (token === this.token) {
+          this.onState(false);
+          this.onLevel(0);
+          cancelAnimationFrame(this.frame);
+          this.disconnectAnalyzer?.();
+          this.disconnectAnalyzer = null;
+          if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+          this.objectUrl = this.audio = this.controller = this.resolveSpeech = null;
+        }
       }
     }
     return this.browserSpeak(spoken, lang, prefs, token);
@@ -157,8 +170,10 @@ window.BasirSpeech = class {
         this.onLevel(0.35);
       };
       utterance.onboundary = () => {
-        if (token === this.token) this.onLevel(0.25 + Math.random() * 0.45);
+        if (token === this.token) this.onLevel(0.45);
       };
+      utterance.onpause = () => { if (token === this.token) this.onState(false); };
+      utterance.onresume = () => { if (token === this.token) this.onState(true); };
       utterance.onend = () => {
         if (token === this.token) {
           clearTimeout(this.watchdog);
@@ -191,11 +206,10 @@ window.BasirSpeech = class {
       analyzer.fftSize = 256;
       src.connect(analyzer);
       analyzer.connect(this.ctx.destination);
+      this.disconnectAnalyzer = () => { src.disconnect(); analyzer.disconnect(); };
       const samples = new Uint8Array(analyzer.frequencyBinCount);
       const draw = () => {
         if (audio.paused || audio.ended) {
-          src.disconnect();
-          analyzer.disconnect();
           return;
         }
         analyzer.getByteFrequencyData(samples);
