@@ -1,5 +1,31 @@
 # Basir integration test record
 
+## Frontend2 interface verification
+
+The updated frontend was served by FastAPI. Chromium and WebKit exercised all five preference menus in onboarding and settings. Each engine checked the three settings lists at nine viewport widths in Arabic and English. Options stayed inside the viewport, Escape returned focus, Enter applied the highlighted option, and Tab committed the selection. Switching languages retained the file and question.
+
+Chromium checked the layout from 320 to 1920 CSS pixels, Arabic and English text at 130%, and the physical slider endpoints in both directions. Visible workspace buttons and the team disclosure measured at least 44 by 44 CSS pixels in the tested layouts. axe-core reported no violations under the selected WCAG 2.x A/AA tags on the welcome dialog, three Arabic workspace sizes, open mobile list, English high-contrast enlarged workspace and actual answer view. Screen reader announcements on physical devices still need manual verification.
+
+The voice-state test exercised real browser audio playback with a local WAV, including stop and natural completion. Recognition lifecycle callbacks were simulated. The orb kept its angular position when changing direction and stopped rotating under either reduced-motion setting. Hardware microphone dictation, the four ElevenLabs voices, and RTX 3050 inference remain unverified in this revision.
+
+The revised interface submitted the original Basir logo to Qwen on CPU in both languages. The English answer was “The logo is purple.” The Arabic answer was “اللون الأرجواني”. The browser also exercised a virtual camera capture, drag and drop, file replacement and removal, validation, follow-up and clearing the session history. Eleven Python tests passed.
+
+[Desktop](basir-1440.webp) · [Tablet](basir-768.webp) · [Mobile](basir-390.webp) · [Mobile voice options](basir-switches-390.webp) · [Actual Qwen answer](basir-answer.webp)
+
+The hosted preview serves the frontend. Full VQA and server-generated speech run from the same-origin FastAPI deployment documented in the project README.
+
+
+### Files changed on Frontend2
+
+| Files | Change |
+| --- | --- |
+| `frontend/index.html`, `frontend/style.css`, `frontend/i18n.js` | Bilingual forms, focus states, typography and responsive layout |
+| `frontend/choices.js`, `frontend/settings.css` | Keyboard-operable lists, settings groups, switches and reading-speed controls |
+| `frontend/script.js`, `frontend/speech.js` | Preference synchronization and orb response to recognition, playback and inference |
+| `frontend/assets/basir-eye.webp`, `frontend/assets/basir-eye-icon.png` | Transparent, higher-contrast versions of the original artwork |
+| `package.json`, `scripts/browser_acceptance.py`, `scripts/check_layout.py` | Syntax checks, browser acceptance and reproducible screenshots |
+| `README.md`, `README_AR.md`, `docs/qa/` | Running instructions, verification record and device captures |
+
 ## Real model calls
 
 Both the API and Chromium submitted a generated 320 × 320 image containing a red circle on a white background. FastAPI reported Qwen/Qwen2.5-VL-3B-Instruct on CPU with BF16 and BLIP fallback disabled. Each browser response appeared in the conversation, and the two entries appeared in the session history. These times come from the API test after model loading.

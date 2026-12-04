@@ -2,7 +2,7 @@
 
 ## Run the integrated Basir app
 
-On branch `feature/final-integration`, use Python 3.11.9 and run these PowerShell commands from the repository root. The legacy API and research scripts are still available below.
+For the `Frontend2` interface, use Python 3.11.9 and run these PowerShell commands from the repository root. The legacy API and research scripts are still available below.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -24,6 +24,12 @@ Set the four voice IDs and API key in the server's .env after the team selects t
 With Qwen running, execute `python scripts/check_qwen.py` in another terminal. This sends the same red circle to the running server, once in English and once in Arabic. The program refuses to run against a BLIP fallback. To run Qwen on a CPU with sufficient RAM and BF16 support, set BASIR_QWEN_CPU=1 and BASIR_QWEN_4BIT=0. CUDA 4-bit mode and CPU BF16 mode have different hardware requirements.
 
 See [the integration test record](docs/qa/README.md) for coverage and remaining device checks.
+
+### Frontend2 interface checks
+
+Open the assistant in Arabic or English. Settings and first-run preferences share the same keyboard-operable menus. The speed slider follows the page direction. The orb darkens and turns clockwise during recognition, brightens and reverses during playback, and shows a rotating ring while a question is being processed. Reduced motion keeps the text and brightness cues.
+
+Run `python scripts/check_layout.py --url http://127.0.0.1:8000` with Playwright and Chromium installed. Add `--browser webkit` for WebKit or `--screenshots docs/qa` to refresh the device captures. The test uses a fresh browser context. Set `AXE_PATH` to a local axe-core script for additional accessibility checks.
 
 ## Historical team notes
 
