@@ -46,30 +46,38 @@ if (canvas && fallback && stageElement) {
         stream.getTracks().forEach((track) => track.stop());
         return false;
       }
+      micStream = stream;
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) {
-        stream.getTracks().forEach((track) => track.stop());
+        stopMicMeter();
         return false;
       }
       micContext = new AudioContextClass();
       await micContext.resume().catch(() => {});
+      if (token !== micToken || disposed || micContext.state === "closed") {
+        stopMicMeter();
+        return false;
+      }
       micAnalyser = micContext.createAnalyser();
       micAnalyser.fftSize = 512;
       micSource = micContext.createMediaStreamSource(stream);
       micSource.connect(micAnalyser);
       micSamples = new Float32Array(micAnalyser.fftSize);
-      micStream = stream;
       return true;
     })()
-      .catch(() => false)
+      .catch(() => {
+        if (token === micToken) stopMicMeter();
+        return false;
+      })
       .finally(() => {
-        micStartPromise = null;
+        if (token === micToken) micStartPromise = null;
       });
     return micStartPromise;
   }
 
   function stopMicMeter() {
     micToken++;
+    micStartPromise = null;
     micSource?.disconnect();
     micSource = null;
     micAnalyser = null;
