@@ -42,6 +42,17 @@
     recognition: null,
     camera: null,
     cameraToken: 0,
+    liveActive: false,
+    liveStream: null,
+    liveCameraToken: 0,
+    liveCameraEnabled: false,
+    liveFacing: "environment",
+    liveMicEnabled: true,
+    liveListening: false,
+    liveRecognition: null,
+    liveRestartTimer: 0,
+    liveBusy: false,
+    liveRequest: null,
     history: [],
     answer: null,
     health: null,
@@ -85,7 +96,7 @@
     renderState();
   }
   function renderState() {
-    const value = state.listening
+    const value = state.listening || state.liveListening
       ? "listening"
       : state.speaking
         ? "speaking"
@@ -94,13 +105,13 @@
     $("voiceCard").toggleAttribute("data-processing", state.baseState === "processing");
     updateOrbMotion(value);
     $("stateBadge").textContent = t(value);
-    $("voiceButton").setAttribute("aria-pressed", String(state.listening));
+    $("voiceButton").setAttribute("aria-pressed", String(state.listening || state.liveListening));
     $("voiceButton").setAttribute(
       "aria-label",
       t(state.listening ? "stopListening" : "askVoice"),
     );
     $("voiceHint").textContent = t(
-      state.listening ? "listening" : "tapToSpeak",
+      state.listening || state.liveListening ? "listening" : "tapToSpeak",
     );
     $("voiceButton").disabled = state.baseState === "processing";
   }
@@ -143,7 +154,7 @@
     if (error) setState("error");
     if (prefs.screenReader || !prefs.guidance || !speak)
       announce(t(key), error);
-    if (speak && !state.listening) speech.speak(t(key));
+    if (speak && !state.listening && !state.liveListening) speech.speak(t(key));
   }
   function applyLanguage() {
     document.documentElement.lang = prefs.language;
@@ -621,6 +632,354 @@
     invalid_answer: "invalidResponse",
     rate_limited: "rateLimited",
   };
+
+  // Live Vision reuses the existing /ask and /tts endpoints. The camera stays
+  // local; one current frame is submitted only after a spoken question ends.
+  function setLiveStatus(message) {
+    $("liveCallStatus").textContent = message;
+  }
+  function updateLiveControls() {
+    const cameraOn = state.liveActive && state.liveCameraEnabled && !!state.liveStream;
+    $("liveCameraToggle").setAttribute("aria-pressed", String(cameraOn));
+    $("liveCameraLabel").textContent = t(cameraOn ? "liveTurnCameraOff" : "liveTurnCameraOn");
+    $("liveCameraToggle").setAttribute("aria-label", t(cameraOn ? "liveTurnCameraOff" : "liveTurnCameraOn"));
+    $("liveMicToggle").setAttribute("aria-pressed", String(state.liveMicEnabled));
+    $("liveMicLabel").textContent = t(state.liveMicEnabled ? "liveMuteMic" : "liveUnmuteMic");
+    $("liveMicToggle").setAttribute("aria-label", t(state.liveMicEnabled ? "liveMuteMic" : "liveUnmuteMic"));
+    $("liveCameraOff").hidden = cameraOn;
+    $("liveFlipCamera").disabled = !cameraOn;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    $("liveMicToggle").disabled = !Recognition || !isSecureContext;
+  }
+  function stopLiveCamera() {
+    state.liveCameraToken++;
+    const stream = state.liveStream;
+    state.liveStream = null;
+    state.liveCameraEnabled = false;
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    $("liveVideo").srcObject = null;
+    updateLiveControls();
+  }
+  async function openLiveCamera(facingMode) {
+    if (!state.liveActive || !navigator.mediaDevices?.getUserMedia || !isSecureContext) {
+      setLiveStatus(t("cameraUnavailable"));
+      return false;
+    }
+    const token = ++state.liveCameraToken;
+    const previous = state.liveStream;
+    state.liveStream = null;
+    state.liveCameraEnabled = false;
+    if (previous) previous.getTracks().forEach((track) => track.stop());
+    $("liveVideo").srcObject = null;
+    updateLiveControls();
+    setLiveStatus(t("liveCallConnecting"));
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+      if (!state.liveActive || token !== state.liveCameraToken) {
+        stream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
+      state.liveStream = stream;
+      state.liveFacing = facingMode;
+      state.liveCameraEnabled = true;
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.addEventListener("ended", () => {
+          if (!state.liveActive || state.liveStream !== stream) return;
+          state.liveStream = null;
+          state.liveCameraEnabled = false;
+          $("liveVideo").srcObject = null;
+          stopLiveRecognition();
+          updateLiveControls();
+          setLiveStatus(t("cameraError"));
+        }, { once: true });
+      }
+      $("liveVideo").srcObject = stream;
+      await $("liveVideo").play();
+      updateLiveControls();
+      setLiveStatus(t(state.liveMicEnabled ? "liveListening" : "liveCameraPaused"));
+      return true;
+    } catch (error) {
+      if (token !== state.liveCameraToken || !state.liveActive) return false;
+      state.liveCameraEnabled = false;
+      updateLiveControls();
+      const key = error.name === "NotAllowedError"
+        ? "cameraDenied"
+        : error.name === "NotFoundError"
+          ? "cameraMissing"
+          : "cameraError";
+      setLiveStatus(t(key));
+      return false;
+    }
+  }
+  function stopLiveRecognition() {
+    clearTimeout(state.liveRestartTimer);
+    state.liveRestartTimer = 0;
+    const rec = state.liveRecognition;
+    state.liveRecognition = null;
+    state.liveListening = false;
+    if (rec) {
+      rec.onend = null;
+      rec.onerror = null;
+      try { rec.abort(); } catch {}
+    }
+    renderState();
+  }
+  function startLiveRecognition() {
+    if (!state.liveActive || !state.liveMicEnabled || !state.liveCameraEnabled ||
+        state.liveBusy || state.liveRecognition) return;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition || !isSecureContext) {
+      state.liveMicEnabled = false;
+      updateLiveControls();
+      setLiveStatus(t("liveMicUnsupported"));
+      return;
+    }
+    const rec = new Recognition();
+    state.liveRecognition = rec;
+    rec.lang = prefs.language === "ar" ? "ar-SA" : "en-US";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onstart = () => {
+      if (state.liveRecognition !== rec) return;
+      state.liveListening = true;
+      renderState();
+      setLiveStatus(t("liveListening"));
+    };
+    rec.onresult = (event) => {
+      if (state.liveRecognition !== rec) return;
+      let interim = "";
+      let finalText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) finalText += result[0].transcript + " ";
+        else interim += result[0].transcript;
+      }
+      if (interim) $("liveQuestionText").textContent = interim.trim();
+      if (finalText.trim()) {
+        const question = finalText.trim();
+        $("liveQuestionText").textContent = question;
+        stopLiveRecognition();
+        void askLiveQuestion(question);
+      }
+    };
+    rec.onerror = (event) => {
+      if (state.liveRecognition !== rec) return;
+      const denied = event.error === "not-allowed" || event.error === "service-not-allowed";
+      if (event.error !== "no-speech" && event.error !== "aborted") state.liveMicEnabled = false;
+      updateLiveControls();
+      setLiveStatus(t(denied ? "liveMicDenied" : event.error === "network" ? "voiceNetwork" : "voiceError"));
+    };
+    rec.onend = () => {
+      if (state.liveRecognition !== rec) return;
+      state.liveRecognition = null;
+      state.liveListening = false;
+      renderState();
+      if (state.liveActive && state.liveMicEnabled && state.liveCameraEnabled && !state.liveBusy) {
+        clearTimeout(state.liveRestartTimer);
+        state.liveRestartTimer = setTimeout(startLiveRecognition, 350);
+      }
+    };
+    try {
+      rec.start();
+    } catch {
+      state.liveRecognition = null;
+      state.liveListening = false;
+      renderState();
+      setLiveStatus(t("voiceError"));
+    }
+  }
+  function captureLiveFrame() {
+    const video = $("liveVideo");
+    if (!state.liveCameraEnabled || !video.videoWidth || !video.videoHeight)
+      return Promise.reject(new Error("liveCameraOff"));
+    const scale = Math.min(1, 1280 / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return Promise.reject(new Error("invalid_image"));
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("invalid_image")), "image/jpeg", 0.84);
+    });
+  }
+  async function askLiveQuestion(question) {
+    if (!state.liveActive || state.liveBusy) return;
+    if (!state.liveCameraEnabled) {
+      setLiveStatus(t("liveNoCameraFrame"));
+      return;
+    }
+    state.liveBusy = true;
+    stopLiveRecognition();
+    speech.stop();
+    const controller = new AbortController();
+    state.liveRequest = controller;
+    const timer = setTimeout(() => controller.abort("timeout"), 180000);
+    setState("processing");
+    setLiveStatus(t("liveProcessing"));
+    try {
+      const language = prefs.language;
+      if (state.health?.model_loaded && state.health.languages &&
+          !state.health.languages.includes(language)) {
+        throw new Error("arabicUnavailable");
+      }
+      const blob = await captureLiveFrame();
+      if (!state.liveActive || controller.signal.aborted) return;
+      const payload = new FormData();
+      payload.append("image", new File([blob], "basir-live-frame.jpg", { type: "image/jpeg" }));
+      payload.append("question", question.slice(0, 1000));
+      payload.append("language", language);
+      const response = await fetch("/ask", {
+        method: "POST",
+        body: payload,
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const code = data.code || data.detail?.code;
+        throw new Error(errorKeys[code] || (response.status === 503 ? "modelNotReady" :
+          response.status === 429 ? "rateLimited" : "requestFailed"));
+      }
+      if (typeof data.answer !== "string" || !data.answer.trim())
+        throw new Error("invalidResponse");
+      if (!state.liveActive || controller.signal.aborted) return;
+      const answerLanguage = data.answer_language ||
+        (/[\u0600-\u06ff]/.test(data.answer) ? "ar" : "en");
+      const item = {
+        question,
+        answer: data.answer.trim(),
+        language: answerLanguage,
+        imageName: t("liveSource"),
+        time: Date.now(),
+        model: data.model || "",
+      };
+      state.answer = item;
+      state.history.push(item);
+      $("liveAnswerText").textContent = item.answer;
+      $("liveAnswerText").lang = answerLanguage;
+      $("liveAnswerText").dir = answerLanguage === "ar" ? "rtl" : "ltr";
+      $("answer").textContent = item.answer;
+      $("answer").lang = answerLanguage;
+      $("answer").dir = answerLanguage === "ar" ? "rtl" : "ltr";
+      $("answer").hidden = false;
+      $("answerEmpty").hidden = true;
+      $("answerActions").hidden = false;
+      $("answerMeta").textContent = new Intl.DateTimeFormat(prefs.language, {
+        hour: "2-digit", minute: "2-digit",
+      }).format(item.time);
+      renderHistory();
+      setState("success");
+      setLiveStatus(t("liveSpeaking"));
+      await speech.speak(item.answer, { manual: true, language: answerLanguage });
+    } catch (error) {
+      if (!state.liveActive || controller.signal.aborted) return;
+      const key = error.message === "liveCameraOff" ? "liveNoCameraFrame" :
+        window.BASIR_I18N.en[error.message] ? error.message : "liveQuestionError";
+      setLiveStatus(t(key));
+      await speech.speak(t(key), { manual: true });
+    } finally {
+      clearTimeout(timer);
+      if (state.liveRequest === controller) state.liveRequest = null;
+      state.liveBusy = false;
+      if (state.liveActive) {
+        setState("idle");
+        if (state.liveMicEnabled && state.liveCameraEnabled) startLiveRecognition();
+      }
+    }
+  }
+  async function startLiveCall() {
+    if (state.liveActive) return;
+    if (!navigator.mediaDevices?.getUserMedia || !isSecureContext) {
+      notify("cameraUnavailable", { error: true });
+      return;
+    }
+    if (state.request) invalidateRequest();
+    speech.stop();
+    stopRecognition();
+    stopCamera();
+    state.liveActive = true;
+    state.liveMicEnabled = true;
+    state.liveCameraEnabled = false;
+    state.liveFacing = "environment";
+    $("liveQuestionText").textContent = t("liveWaitingQuestion");
+    $("liveAnswerText").textContent = t("liveWaitingAnswer");
+    $("liveVisionDialog").showModal();
+    updateLiveControls();
+    const ready = await openLiveCamera(state.liveFacing);
+    if (ready && state.liveActive) startLiveRecognition();
+    else if (state.liveActive) {
+      state.liveMicEnabled = false;
+      updateLiveControls();
+    }
+  }
+  function endLiveCall(restoreFocus = true) {
+    if (!state.liveActive && !$("liveVisionDialog").open) return;
+    state.liveActive = false;
+    state.liveMicEnabled = false;
+    state.liveBusy = false;
+    clearTimeout(state.liveRestartTimer);
+    state.liveRestartTimer = 0;
+    stopLiveRecognition();
+    state.liveRequest?.abort("cancelled");
+    state.liveRequest = null;
+    stopLiveCamera();
+    speech.stop();
+    if ($("liveVisionDialog").open) $("liveVisionDialog").close();
+    setState("idle");
+    if (restoreFocus) $("startLiveVision").focus();
+  }
+  $("startLiveVision").addEventListener("click", startLiveCall);
+  $("liveCameraToggle").addEventListener("click", async () => {
+    if (!state.liveActive) return;
+    if (state.liveCameraEnabled) {
+      state.liveMicEnabled = false;
+      stopLiveRecognition();
+      stopLiveCamera();
+      updateLiveControls();
+      setLiveStatus(t("liveCameraPaused"));
+    } else {
+      const ready = await openLiveCamera(state.liveFacing);
+      if (ready && state.liveMicEnabled) startLiveRecognition();
+    }
+  });
+  $("liveFlipCamera").addEventListener("click", async () => {
+    if (!state.liveActive || !state.liveCameraEnabled) return;
+    const next = state.liveFacing === "environment" ? "user" : "environment";
+    stopLiveRecognition();
+    const ready = await openLiveCamera(next);
+    if (ready && state.liveMicEnabled) startLiveRecognition();
+  });
+  $("liveMicToggle").addEventListener("click", () => {
+    if (!state.liveActive) return;
+    if (state.speaking && state.liveMicEnabled) {
+      speech.stop();
+      startLiveRecognition();
+      return;
+    }
+    state.liveMicEnabled = !state.liveMicEnabled;
+    if (state.liveMicEnabled) startLiveRecognition();
+    else stopLiveRecognition();
+    updateLiveControls();
+    if (!state.liveMicEnabled) setLiveStatus(t("liveMicPaused"));
+  });
+  $("liveEndCall").addEventListener("click", () => endLiveCall());
+  $("liveVisionDialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    endLiveCall();
+  });
+  $("liveVisionDialog").addEventListener("close", () => {
+    if (state.liveActive) endLiveCall(false);
+  });
+
   $("vqaForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (state.request) return;
@@ -858,6 +1217,7 @@
   }
   $("retryHealth").addEventListener("click", () => checkHealth(true));
   window.addEventListener("pagehide", () => {
+    endLiveCall(false);
     stopCamera();
     stopRecognition();
     speech.stop();
@@ -868,6 +1228,7 @@
   document.addEventListener("visibilitychange", () => {
     updateOrbMotion($("voiceCard").dataset.state);
     if (document.hidden) {
+      if ($("liveVisionDialog").open) endLiveCall(false);
       stopRecognition();
       speech.stop();
       if ($("cameraDialog").open) $("cameraDialog").close();
