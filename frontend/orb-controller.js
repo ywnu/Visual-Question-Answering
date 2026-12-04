@@ -52,10 +52,9 @@ export function createBasirOrbController(stage, gltfScene, config) {
     const audio = name === 'listening' ? micEnvelope : (name === 'speaking' ? speechEnvelope : 0);
     if (!reducedMotion) angle += current.speed * dt;
     stage.rotation.set(0, -angle, 0); // upright spin around the orb's vertical axis; no rolling
-    const idleBreath = name === 'idle' && !reducedMotion ? 0.006 * Math.sin(time * 1.4) : 0;
+    // Scale changes only with live audio during Listening or Speaking.
     const audioPulse = current.pulse * audio;
-    const previewPulse = (name === 'processing' && !reducedMotion) ? 0.004 * Math.sin(time * 2.1) : 0;
-    const scale = reducedMotion ? 1 : 1 + idleBreath + audioPulse + previewPulse;
+    const scale = reducedMotion ? 1 : 1 + audioPulse;
     stage.scale.setScalar(scale);
     for (const mesh of meshes) {
       const d = mesh.morphTargetDictionary, inf = mesh.morphTargetInfluences;
