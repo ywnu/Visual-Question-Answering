@@ -93,8 +93,8 @@
     </svg>
     <div class="app-shell" id="appShell">
       <header class="topbar">
-        <a href="#main" class="brand" aria-label="Basir | بصير"
-          ><img src="/assets/basir-eye.webp" alt="" width="82" height="48" /><span
+        <a href="#main" class="brand"
+          ><img src="/assets/basir-eye.webp" alt="" width="82" height="41" /><span
             ><span class="brand-name"
               >Basir <span class="brand-divider">|</span>
               <span lang="ar">بصير</span></span
@@ -264,10 +264,10 @@
             <div>
               <h1 data-i18n="headline">كيف أساعدك اليوم؟</h1>
             </div>
-            <button class="button quiet history-shortcut" id="showHistory" data-label="history">
-              <svg class="icon"><use href="#i-history" /></svg
-              ><span data-i18n="history">سجل الجلسة</span
-              ><span class="count" id="historyCount">0</span>
+            <button class="button quiet history-shortcut" id="showHistory">
+              <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg
+              ><span id="historyCaption" data-i18n="history">سجل الجلسة</span>
+              <span class="count" id="historyCount">0</span>
             </button>
           </div>
           <div class="main-grid">
@@ -419,6 +419,7 @@
                 <svg class="icon"><use href="#i-camera" /></svg
                 ><span data-i18n="takePhoto">التقط صورة بالكاميرا</span>
               </button>
+              <small class="file-note" data-i18n="fileHint">JPG، PNG أو WebP · حتى 10 MB</small>
             </section>
             <section
               class="question-card glass"
@@ -438,29 +439,22 @@
                   <textarea
                     id="question"
                     name="question"
+                    dir="auto"
                     rows="2"
                     maxlength="1000"
                     data-placeholder="questionPlaceholder"
                     aria-describedby="questionHint"
-                  ></textarea
-                  ><button
-                    type="submit"
-                    id="askButton"
-                    class="send-button"
-                    data-label="submit"
-                  >
-                    <svg class="icon directional"><use href="#i-arrow" /></svg>
-                  </button>
+                  ></textarea>
+                  <div class="composer-tools">
+                    <span id="questionHint" data-i18n="enterHint">Enter للإرسال</span>
+                    <button type="submit" id="askButton" class="send-button" data-label="submit">
+                      <span data-i18n="sendShort">إرسال</span>
+                      <svg class="icon directional" aria-hidden="true"><use href="#i-arrow"/></svg>
+                    </button>
+                  </div>
                 </div>
-                <div class="question-bottom">
-                  <p id="questionHint" data-i18n="questionHint">
-                    اكتب سؤالك أو استخدم الميكروفون
-                  </p>
-                  <span class="keyboard-hint" data-i18n="enterHint"
-                    >Enter للإرسال</span
-                  >
-                </div>
-                <div class="suggestions">
+                <p id="suggestionLabel" class="suggestion-label" data-i18n="suggestions">أسئلة مقترحة</p>
+                <div class="suggestions" role="group" aria-labelledby="suggestionLabel">
                   <button
                     type="button"
                     class="chip"
@@ -496,9 +490,9 @@
                 <span class="mini-label" id="answerMeta"></span>
               </div>
               <div id="answerEmpty" class="answer-empty">
-                <span class="tiny-orbit" aria-hidden="true">✦</span>
+                <span class="answer-empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-chat"/></svg></span>
                 <p data-i18n="answerPlaceholder">
-                  مساحة للوضوح.<br />ستظهر إجابتي هنا، ويمكنك الاستماع إليها.
+                  أرسل سؤالك لتظهر الإجابة هنا. يمكنك قراءتها أو الاستماع إليها.
                 </p>
               </div>
               <p id="answer" tabindex="-1" hidden></p>
