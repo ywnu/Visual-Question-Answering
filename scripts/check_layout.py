@@ -92,6 +92,37 @@ def check(url, browser_name, captures, axe_path):
         page.set_viewport_size({"width": 320, "height": 568})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         audit(page, axe_path)
+
+        # Exercise Live Vision controls with browser-owned media APIs mocked.
+        page.evaluate("""() => {
+          Object.defineProperty(navigator, 'mediaDevices', {
+            configurable: true,
+            value: { getUserMedia: async () => new MediaStream() }
+          });
+          HTMLMediaElement.prototype.play = () => Promise.resolve();
+          window.SpeechRecognition = class {
+            start() { this.onstart?.(); }
+            stop() { this.onend?.(); }
+            abort() { this.onend?.(); }
+          };
+        }""")
+        page.locator("#startLiveVision").click()
+        expect(page.locator("#liveVisionDialog")).to_have_js_property("open", True)
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#liveMicToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveFlipCamera").click()
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveMicToggle").click()
+        expect(page.locator("#liveMicToggle")).to_have_attribute("aria-pressed", "false")
+        page.locator("#liveCameraToggle").click()
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "false")
+        page.locator("#liveCameraToggle").click()
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveMicToggle").click()
+        expect(page.locator("#liveMicToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveEndCall").click()
+        expect(page.locator("#liveVisionDialog")).to_have_js_property("open", False)
+
         assert not errors, errors
         browser.close()
 
