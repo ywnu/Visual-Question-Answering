@@ -41,6 +41,7 @@ Browser integration:
 - Three.js 0.180.0 and its GLTFLoader/RoomEnvironment modules are loaded from jsDelivr. The first 3D load therefore requires an internet connection; if WebGL, the CDN, or the GLB fails, the original SVG remains visible.
 - The orb follows the existing app states through window.BasirOrb.setState(...). State transitions use the 0.8-second transition in orb-states.json.
 - TTS playback sends its locally measured time-domain RMS level to the orb. While speech recognition is active, a separate audio-only getUserMedia stream measures microphone RMS locally. That meter is never uploaded and is stopped when recognition ends, the page is hidden, or the call ends.
+- Orb scaling is audio-driven only: microphone RMS during Listening and assistant playback RMS during Speaking. Idle and Processing do not run an independent scale pulse.
 - The runtime honors the app's reduced-motion preference, caps renderer pixel ratio at 2, resizes with the voice card, and stops its render loop when the page is hidden.
 
 Manual integration checks:
