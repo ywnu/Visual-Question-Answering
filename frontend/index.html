@@ -686,13 +686,18 @@
         <span id="liveCallStatus" class="live-call-status" role="status" aria-live="polite">جارٍ تجهيز المكالمة…</span>
       </div>
       <div class="live-video-frame">
-        <video id="liveVideo" autoplay playsinline muted data-label="liveCameraPreview"></video>
+        <video id="liveVideo" autoplay playsinline muted data-label="cameraPreview"></video>
         <div id="liveCameraOff" class="live-camera-off" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
           <span data-i18n="liveCameraOff">الكاميرا متوقفة</span>
         </div>
         <span class="live-video-tag" data-i18n="liveVideoTag">بث مباشر</span>
       </div>
+      <form id="liveAskForm" class="live-compose">
+        <label for="liveQuestion" data-i18n="liveAskLabel">سؤالك عن المشهد</label>
+        <div><input id="liveQuestion" type="text" maxlength="1000" dir="auto" autocomplete="off" data-placeholder="liveAskHint">
+          <button type="submit" id="liveSend" class="live-submit" data-i18n="liveSendQuestion">إرسال</button></div>
+      </form>
       <div class="live-transcript">
         <section>
           <span class="live-transcript-label" data-i18n="liveYouSaid">أنت</span>

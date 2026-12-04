@@ -2085,3 +2085,14 @@ button { transition: background-color .16s, border-color .16s, box-shadow .16s, 
   .live-vision-launch { transition: none; }
   .live-vision-launch:hover { transform: none; }
 }
+
+.live-compose { display: grid; gap: .4rem; margin-block-start: .9rem; }
+.live-compose label { font-weight: 650; }
+.live-compose > div { display: flex; align-items: stretch; gap: .5rem; }
+.live-compose input { min-width: 0; flex: 1; min-height: 46px; font: inherit; color: var(--ink); background: white; border: 1px solid #9e8da9; padding: .45rem .75rem; border-radius: 12px; }
+.live-submit { min-height: 46px; padding: .45rem 1rem; border-radius: 12px; background: #604489; color: white; font: inherit; font-weight: 650; }
+.live-vision-dialog { max-height: calc(100dvh - 22px); overflow-y: auto; overscroll-behavior: contain; }
+#liveVideo { object-fit: contain; }
+.live-privacy, .live-control, .live-call-status, .live-transcript-label { font-size: .88rem; }
+.live-transcript p { font-size: 1rem; }
+.live-video-tag[hidden] { display: none; }

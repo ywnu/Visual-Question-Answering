@@ -131,7 +131,8 @@ def config():
 
 
 @app.post("/ask")
-async def ask_question(question: str = Form(...), image: UploadFile = File(...), language: Optional[str] = Form(None)):
+async def ask_question(question: str = Form(...), image: UploadFile = File(...), language: Optional[str] = Form(None),
+                       mode: Optional[str] = Form(None)):
     question = question.strip()
     if not question:
         raise HTTPException(400, detail={"code": "empty_question"})
@@ -139,6 +140,8 @@ async def ask_question(question: str = Form(...), image: UploadFile = File(...),
         raise HTTPException(422, detail={"code": "question_too_long"})
     if language not in (None, "ar", "en"):
         raise HTTPException(422, detail={"code": "language_unavailable"})
+    if mode == "live" and runtime.active != "qwen":
+        raise HTTPException(503, detail={"code": "live_requires_qwen"})
     content = await image.read(MAX_IMAGE_BYTES + 1)
     await image.close()
     if len(content) > MAX_IMAGE_BYTES:
