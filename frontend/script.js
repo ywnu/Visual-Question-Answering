@@ -970,19 +970,25 @@
     }
   }
   const liveCommands = {
-    cameraOn: /^(?:(?:شغل|شغلي|افتح|افتحي|تشغيل) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn on|switch on|open|enable|start) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera on)$/,
-    cameraOff: /^(?:(?:طف|طفي|اطف|اطفي|اطفئ|اطفئي|وقف|وقفي|اوقف|اوقفي|ايقاف|قفل|قفلي|اقفل|اقفلي|سكر|سكري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn off|switch off|close|disable|stop) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera off)$/,
-    cameraFlip: /^(?:(?:بدل|بدلي|تبديل|قلب|اقلب|اقلبي|حول|حولي|غير|غيري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:flip|switch|swap) (?:the |my )?cameras?)$/,
-    endCall: /^(?:(?:انه|انهي|انهاء|سكر|سكري|قفل|قفلي|اقفل|اقفلي|اقطع|اقطعي) (?:المكالمه|الاتصال|الخط)|end (?:the |this )?call|hang up)$/,
-    muteMic: /^(?:اكتم (?:الميكروفون|المايك)|mute (?:the |my )?(?:microphone|mic))$/,
+    cameraOn: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:شغل|شغلي|افتح|افتحي|تشغيل) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn on|switch on|open|enable|start) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera on)$/,
+    cameraOff: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:طف|طفي|تطفي|اطف|اطفي|اطفئ|اطفئي|وقف|وقفي|توقف|توقفي|اوقف|اوقفي|ايقاف|قفل|قفلي|اقفل|اقفلي|سكر|سكري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn off|switch off|close|disable|stop) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera off)$/,
+    cameraFlip: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:بدل|بدلي|تبديل|قلب|اقلب|اقلبي|حول|حولي|غير|غيري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:flip|switch|swap) (?:the |my )?cameras?)$/,
+    endCall: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:انه|انهي|انهاء|سكر|سكري|قفل|قفلي|اقفل|اقفلي|اقطع|اقطعي) (?:المكالمه|الاتصال|الخط)|(?:end|finish) (?:the |this )?call|hang up)$/,
+    muteMic: /^(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?اكتم (?:الميكروفون|المايك)|(?:could you |can you )?mute (?:the |my )?(?:microphone|mic))$/,
   };
   function matchLiveCommand(text) {
-    if (/[؟?]/u.test(text)) return;
     const phrase = text.normalize("NFKC").toLowerCase()
-      .replace(/[\u064b-\u065f\u0670ـ]/gu, "").replace(/[أإآٱ]/gu, "ا").replace(/ة/gu, "ه")
-      .replace(/[،,.!]/gu, " ").trim().replace(/\s+/gu, " ")
+      .replace(/[\\u064b-\\u065f\\u0670ـ]/gu, "").replace(/[أإآٱ]/gu, "ا").replace(/ة/gu, "ه")
+      .replace(/[،,.!؟?]/gu, " ").trim().replace(/\\s+/gu, " ")
       .replace(/^(?:(?:يا بصير|بصير|لو سمحتي?|من فضلك|تكفى|تكفين|please|(?:hey )?(?:basir|baseer)) )+/u, "")
+      .replace(/^(?:could you |can you |please )/u, "")
       .replace(/ (?:لو سمحتي?|من فضلك|تكفى|تكفين|please)$/u, "");
+    // Questions, negations, and mixed utterances remain conversational.
+    if (/^(?:كيف|وش|ايش|هل|متى|وين|ليش|لماذا|وشلون|شلون|كم|من|ماذا|ما معنى)(?:\\s|$)/u.test(phrase) ||
+        /^(?:how|what|why|when|where|who|which|is|are|do|does|did|don't|do not|not|never)\\b/u.test(phrase) ||
+        /^(?:لا(?:\\s|$)|لات|ما ت|لا تق|لا تطف|لا تشغل|لا تنهي)/u.test(phrase) ||
+        /\\b(?:is that|does the|what|how|why|when|where)\\b/u.test(phrase) ||
+        /(?:وش معنى|وش قدامي|صف لي|هل هذا|كيف اسوي|كيف اطفي)/u.test(phrase)) return;
     return Object.keys(liveCommands).find(action => liveCommands[action].test(phrase));
   }
   async function confirmLiveAction(message) {

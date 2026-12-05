@@ -45,6 +45,8 @@ def exercise(browser, url, lang):
     assert page.locator("#liveVisionDialog").is_visible() and page.evaluate("!!rec")
     page.evaluate("window.oldVideo = document.querySelector('#liveVideo').srcObject.getVideoTracks()[0]")
     command(off, "الكاميرا متوقفة" if arabic else "Camera is off")
+    command("ممكن تطفي الكاميرا؟" if arabic else "Could you turn off the camera?",
+            "الكاميرا متوقفة" if arabic else "Camera is off")
     assert camera.get_attribute("aria-pressed") == "false" and page.evaluate("oldVideo.readyState === 'ended'")
     if arabic:
         command("وش قدامي؟", "شغّل الكاميرا قبل طرح السؤال.")
@@ -55,7 +57,7 @@ def exercise(browser, url, lang):
     assert before != after and not requests
     if arabic:
         for question in ["كيف أطفي الكاميرا؟", "لا تقفل المكالمة", "وش معنى بدل الكاميرا؟",
-                         "How do I turn on the camera?", "Does the sign say hang up?", "What color is the square?"]:
+                         "How do I turn on the camera?", "Does the sign say hang up?", "What color is the square?", "صف لي المكان"]:
             with page.expect_request("**/ask"):
                 say(page, question)
             wait_for(page, "!document.querySelector('#liveSend').disabled")
@@ -72,7 +74,7 @@ def exercise(browser, url, lang):
         wait_for(page, "!document.querySelector('#liveSend').disabled")
         listen()
         assert "turn off the camera is that" in page.locator("#liveQuestionText").inner_text()
-        assert len(requests) == 7 and not page.evaluate("spoken")
+        assert len(requests) == 8 and not page.evaluate("spoken")
     count = len(requests)
     say(page, end)
     assert not page.locator("#liveVisionDialog").is_visible()
