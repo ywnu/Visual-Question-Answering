@@ -61,6 +61,8 @@
     liveListening: false,
     liveRecognition: null,
     liveRestartTimer: 0,
+    liveRecognitionStartTimer: 0,
+    liveRecognitionRetries: 0,
     liveBusy: false,
     liveRequest: null,
     history: [],
@@ -677,6 +679,7 @@
     state.liveMeterStop?.();
     state.liveMeterStop = null;
     state.liveMicToken++;
+    state.liveRecognitionRetries = 0;
     state.liveMicEnabled = false;
     stopLiveRecognition();
     state.liveMicStream?.getTracks().forEach(track => track.stop());
@@ -791,40 +794,71 @@
       return false;
     }
   }
+  const recognitionRetryDelays = [1000, 2000, 4000];
+  function canListenInCall() {
+    return state.liveActive && state.liveMicEnabled && state.liveCameraEnabled &&
+      !document.hidden && !state.liveBusy && !state.livePlayback && !state.speaking;
+  }
   function stopLiveRecognition() {
+    clearTimeout(state.liveRecognitionStartTimer);
+    state.liveRecognitionStartTimer = 0;
     clearTimeout(state.liveRestartTimer);
     state.liveRestartTimer = 0;
     const rec = state.liveRecognition;
     state.liveRecognition = null;
     state.liveListening = false;
     if (rec) {
-      rec.onend = null;
-      rec.onerror = null;
+      rec.onstart = rec.onspeechstart = rec.onresult = rec.onerror = rec.onend = null;
       try { rec.abort(); } catch {}
     }
     renderState();
   }
+  function retryLiveRecognition() {
+    stopLiveRecognition();
+    if (!canListenInCall()) return;
+    const delay = recognitionRetryDelays[state.liveRecognitionRetries];
+    if (delay === undefined) {
+      releaseLiveMic();
+      setLiveStatus(t("liveRecognitionPaused"));
+      return;
+    }
+    state.liveRecognitionRetries++;
+    setLiveStatus(t("liveReconnecting").replace("{n}", String(state.liveRecognitionRetries)));
+    scheduleListening(delay);
+  }
   function startLiveRecognition() {
-    if (!state.liveActive || !state.liveMicEnabled || !state.liveCameraEnabled ||
-        state.liveBusy || state.liveRecognition || state.livePlayback || state.speaking) return;
+    if (!canListenInCall() || state.liveRecognition || state.liveRestartTimer) return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition || !isSecureContext) {
       releaseLiveMic();
       setLiveStatus(t("liveMicUnsupported"));
       return;
     }
-    const rec = new Recognition();
+    let rec;
+    try {
+      rec = new Recognition();
+    } catch {
+      releaseLiveMic();
+      setLiveStatus(t("voiceError"));
+      return;
+    }
     state.liveRecognition = rec;
+    let listeningFrom = null;
     rec.lang = prefs.language === "ar" ? "ar-SA" : "en-US";
     rec.continuous = true;
     rec.interimResults = true;
     rec.onstart = () => {
       if (state.liveRecognition !== rec) return;
+      clearTimeout(state.liveRecognitionStartTimer);
+      state.liveRecognitionStartTimer = 0;
+      listeningFrom = performance.now();
       state.liveListening = true;
       renderState();
       setLiveStatus(t("liveListening"));
     };
-    rec.onspeechstart = () => { state.liveLastSound = performance.now(); };
+    rec.onspeechstart = () => {
+      if (state.liveRecognition === rec) state.liveLastSound = performance.now();
+    };
     rec.onresult = (event) => {
       if (state.liveRecognition !== rec) return;
       let interim = "";
@@ -836,38 +870,53 @@
       }
       if (interim) $("liveQuestionText").textContent = interim.trim();
       if (finalText.trim()) {
+        state.liveRecognitionRetries = 0;
         const question = finalText.trim();
         $("liveQuestionText").textContent = question;
         stopLiveRecognition();
         if (!handleLiveCommand(question)) void askLiveQuestion(question);
       }
     };
-    rec.onerror = (event) => {
+    function resumeAfterEnd() {
+      // A quiet, established session can expire normally. Rapid empty starts
+      // share the failure budget with network errors, even when onstart fired.
+      if (listeningFrom === null || performance.now() - listeningFrom < 5000) {
+        retryLiveRecognition();
+      } else {
+        stopLiveRecognition();
+        scheduleListening();
+      }
+    }
+    rec.onerror = ({ error }) => {
       if (state.liveRecognition !== rec) return;
-      const denied = event.error === "not-allowed" || event.error === "service-not-allowed";
-      if (event.error !== "no-speech" && event.error !== "aborted") releaseLiveMic();
-      updateLiveControls();
-      setLiveStatus(t(denied ? "liveMicDenied" : event.error === "network" ? "voiceNetwork" : "voiceError"));
-    };
-    rec.onend = () => {
-      if (state.liveRecognition !== rec) return;
-      state.liveRecognition = null;
-      state.liveListening = false;
-      renderState();
-      if (state.liveActive && state.liveMicEnabled && state.liveCameraEnabled && !state.liveBusy) {
-        clearTimeout(state.liveRestartTimer);
-        state.liveRestartTimer = setTimeout(startLiveRecognition, 350);
+      if (error === "network" || error === "aborted") {
+        retryLiveRecognition();
+      } else if (error === "no-speech") {
+        resumeAfterEnd();
+      } else {
+        releaseLiveMic();
+        const denied = error === "not-allowed" || error === "service-not-allowed";
+        setLiveStatus(t(denied ? "liveMicDenied" : "voiceError"));
       }
     };
+    rec.onend = () => {
+      if (state.liveRecognition === rec) resumeAfterEnd();
+    };
+    // Some providers never deliver start or end after losing the connection.
+    state.liveRecognitionStartTimer = setTimeout(() => {
+      if (state.liveRecognition === rec) retryLiveRecognition();
+    }, 12000);
     try {
       rec.start();
-    } catch {
-      state.liveRecognition = null;
-      state.liveListening = false;
-      releaseLiveMic();
-      renderState();
-      updateLiveControls();
-      setLiveStatus(t("voiceError"));
+    } catch (error) {
+      if (state.liveRecognition !== rec) return;
+      if (error.name === "NetworkError" || error.name === "InvalidStateError") {
+        retryLiveRecognition();
+      } else {
+        releaseLiveMic();
+        const denied = error.name === "NotAllowedError" || error.name === "SecurityError";
+        setLiveStatus(t(denied ? "liveMicDenied" : "voiceError"));
+      }
     }
   }
   function handleLiveCommand(text) {
@@ -887,9 +936,14 @@
     }
     return false;
   }
-  function scheduleListening() {
-    clearTimeout(state.liveRestartTimer);
-    if (state.liveActive) state.liveRestartTimer = setTimeout(startLiveRecognition, 450);
+  function scheduleListening(delay = 450) {
+    if (!canListenInCall() || state.liveRecognition || state.liveRestartTimer) return;
+    const timer = setTimeout(() => {
+      if (state.liveRestartTimer !== timer) return;
+      state.liveRestartTimer = 0;
+      startLiveRecognition();
+    }, delay);
+    state.liveRestartTimer = timer;
   }
   function interruptLiveSpeech() {
     if (!state.livePlayback) return;
@@ -898,8 +952,7 @@
     speech.stop();
     $("liveInterrupt").hidden = true;
     setLiveStatus(t("liveReady"));
-    if (!state.liveMicEnabled) void acquireLiveMic();
-    else scheduleListening();
+    scheduleListening();
   }
   async function speakInCall(text, language, guidance = false) {
     if (prefs.screenReader || (guidance && !prefs.guidance)) return;
@@ -1138,7 +1191,11 @@
       setLiveStatus(t("liveMicPaused"));
     } else void acquireLiveMic();
   });
-  $("liveInterrupt").addEventListener("click", interruptLiveSpeech);
+  $("liveInterrupt").addEventListener("click", () => {
+    const turnMicOn = state.liveActive && state.livePlayback && !state.liveMicEnabled;
+    interruptLiveSpeech();
+    if (turnMicOn) void acquireLiveMic(); // Explicit “Interrupt and speak” action.
+  });
   $("liveEndCall").addEventListener("click", () => endLiveCall());
   $("liveVisionDialog").addEventListener("cancel", (event) => {
     event.preventDefault();
