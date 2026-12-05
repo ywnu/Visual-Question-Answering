@@ -11,7 +11,7 @@ It covers:
 
 The deliverable is a single script: **`src/data_preparation.py`**. Sections 1 to 9 document it. Sections 10 to 12 document the surrounding work done locally (baseline, a first-pass analysis, helper scripts and a work log).
 
-> **No data is stored in this repository.** The dataset and the generated outputs stay on your own machine (see [What must not go into Git](#what-must-not-go-into-git)).
+> **Repository data note (28 November 2026):** Raw VizWiz photos and original annotation archives should remain outside Git. However, this branch **already tracks derived CSV/JSON datasets, samples, graphs and reports** under `outputs/` and `week12/`. The original statement that no data is stored in the repository is outdated. Review the provider terms before redistribution and check the PR file list before merging.
 
 ---
 
