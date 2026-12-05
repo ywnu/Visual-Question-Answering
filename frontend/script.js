@@ -978,16 +978,16 @@
   };
   function matchLiveCommand(text) {
     const phrase = text.normalize("NFKC").toLowerCase()
-      .replace(/[\\u064b-\\u065f\\u0670ـ]/gu, "").replace(/[أإآٱ]/gu, "ا").replace(/ة/gu, "ه")
-      .replace(/[،,.!؟?]/gu, " ").trim().replace(/\\s+/gu, " ")
+      .replace(/[\u064b-\u065f\u0670ـ]/gu, "").replace(/[أإآٱ]/gu, "ا").replace(/ة/gu, "ه")
+      .replace(/[،,.!؟?]/gu, " ").trim().replace(/\s+/gu, " ")
       .replace(/^(?:(?:يا بصير|بصير|لو سمحتي?|من فضلك|تكفى|تكفين|please|(?:hey )?(?:basir|baseer)) )+/u, "")
       .replace(/^(?:could you |can you |please )/u, "")
       .replace(/ (?:لو سمحتي?|من فضلك|تكفى|تكفين|please)$/u, "");
     // Questions, negations, and mixed utterances remain conversational.
-    if (/^(?:كيف|وش|ايش|هل|متى|وين|ليش|لماذا|وشلون|شلون|كم|من|ماذا|ما معنى)(?:\\s|$)/u.test(phrase) ||
-        /^(?:how|what|why|when|where|who|which|is|are|do|does|did|don't|do not|not|never)\\b/u.test(phrase) ||
-        /^(?:لا(?:\\s|$)|لات|ما ت|لا تق|لا تطف|لا تشغل|لا تنهي)/u.test(phrase) ||
-        /\\b(?:is that|does the|what|how|why|when|where)\\b/u.test(phrase) ||
+    if (/^(?:كيف|وش|ايش|هل|متى|وين|ليش|لماذا|وشلون|شلون|كم|من|ماذا|ما معنى)(?:\s|$)/u.test(phrase) ||
+        /^(?:how|what|why|when|where|who|which|is|are|do|does|did|don't|do not|not|never)\b/u.test(phrase) ||
+        /^(?:لا(?:\s|$)|لات|ما ت|لا تق|لا تطف|لا تشغل|لا تنهي)/u.test(phrase) ||
+        /\b(?:is that|does the|what|how|why|when|where)\b/u.test(phrase) ||
         /(?:وش معنى|وش قدامي|صف لي|هل هذا|كيف اسوي|كيف اطفي)/u.test(phrase)) return;
     return Object.keys(liveCommands).find(action => liveCommands[action].test(phrase));
   }
