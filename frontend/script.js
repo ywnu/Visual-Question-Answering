@@ -131,6 +131,10 @@
     getPrefs: () => prefs,
     onState: (value) => {
       state.speaking = value;
+      if (state.liveActive) {
+        if (value) pauseIdleReminder();
+        else resumeIdleReminder();
+      }
       if (value && state.liveActive) {
         state.liveSpeechAt = performance.now();
         state.liveLoudSamples = 0;
@@ -794,12 +798,42 @@
       return false;
     }
   }
+  const idleReminderDelay = 45000;
+  const silence = { timer: 0, deadline: 0, remaining: idleReminderDelay, notified: false, inSpeech: false };
+  function pauseIdleReminder() {
+    if (!silence.timer) return;
+    clearTimeout(silence.timer);
+    silence.timer = 0;
+    silence.remaining = Math.max(0, silence.deadline - performance.now());
+  }
+  function resetIdleReminder() {
+    pauseIdleReminder();
+    silence.remaining = idleReminderDelay;
+    if (silence.notified) $("liveIdleNotice").textContent = "";
+    silence.notified = false;
+  }
+  function resumeIdleReminder() {
+    if (silence.timer || silence.notified || silence.inSpeech || !state.liveListening || !canListenInCall()) return;
+    silence.deadline = performance.now() + silence.remaining;
+    const timer = setTimeout(() => {
+      if (silence.timer !== timer) return;
+      pauseIdleReminder();
+      if (!state.liveListening || !canListenInCall() || silence.inSpeech) return;
+      silence.notified = true;
+      const message = t("liveIdleNotice");
+      $("liveIdleNotice").textContent = message;
+      void speakInCall(message, prefs.language, true);
+    }, Math.ceil(silence.remaining));
+    silence.timer = timer;
+  }
   const recognitionRetryDelays = [1000, 2000, 4000];
   function canListenInCall() {
     return state.liveActive && state.liveMicEnabled && state.liveCameraEnabled &&
       !document.hidden && !state.liveBusy && !state.livePlayback && !state.speaking;
   }
   function stopLiveRecognition() {
+    pauseIdleReminder();
+    silence.inSpeech = false;
     clearTimeout(state.liveRecognitionStartTimer);
     state.liveRecognitionStartTimer = 0;
     clearTimeout(state.liveRestartTimer);
@@ -808,7 +842,7 @@
     state.liveRecognition = null;
     state.liveListening = false;
     if (rec) {
-      rec.onstart = rec.onspeechstart = rec.onresult = rec.onerror = rec.onend = null;
+      rec.onstart = rec.onspeechstart = rec.onspeechend = rec.onresult = rec.onerror = rec.onend = null;
       try { rec.abort(); } catch {}
     }
     renderState();
@@ -855,9 +889,18 @@
       state.liveListening = true;
       renderState();
       setLiveStatus(t("liveListening"));
+      resumeIdleReminder();
     };
     rec.onspeechstart = () => {
-      if (state.liveRecognition === rec) state.liveLastSound = performance.now();
+      if (state.liveRecognition !== rec) return;
+      state.liveLastSound = performance.now();
+      silence.inSpeech = true;
+      resetIdleReminder();
+    };
+    rec.onspeechend = () => {
+      if (state.liveRecognition !== rec) return;
+      silence.inSpeech = false;
+      resumeIdleReminder();
     };
     rec.onresult = (event) => {
       if (state.liveRecognition !== rec) return;
@@ -867,6 +910,10 @@
         const result = event.results[i];
         if (result.isFinal) finalText += result[0].transcript + " ";
         else interim += result[0].transcript;
+      }
+      if (interim.trim() || finalText.trim()) {
+        resetIdleReminder();
+        resumeIdleReminder();
       }
       if (interim) $("liveQuestionText").textContent = interim.trim();
       if (finalText.trim()) {
@@ -1142,6 +1189,7 @@
     clearTimeout(state.liveRestartTimer);
     state.liveRestartTimer = 0;
     stopLiveRecognition();
+    resetIdleReminder();
     state.liveRequest?.abort("cancelled");
     state.liveRequest = null;
     stopLiveCamera();
