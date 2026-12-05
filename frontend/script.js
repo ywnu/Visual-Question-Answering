@@ -46,6 +46,7 @@
     liveStream: null,
     liveCameraToken: 0,
     liveCameraEnabled: false,
+    liveCameraOpening: false,
     liveFacing: "environment",
     liveMicEnabled: false,
     liveMicStream: null,
@@ -726,6 +727,7 @@
   }
   function stopLiveCamera() {
     state.liveCameraToken++;
+    state.liveCameraOpening = false;
     const stream = state.liveStream;
     state.liveStream = null;
     state.liveCameraEnabled = false;
@@ -733,12 +735,13 @@
     $("liveVideo").srcObject = null;
     updateLiveControls();
   }
-  async function openLiveCamera(facingMode) {
+  async function openLiveCamera(facingMode, switchFrom) {
     if (!state.liveActive || !navigator.mediaDevices?.getUserMedia || !isSecureContext) {
       setLiveStatus(t("cameraUnavailable"));
       return false;
     }
     const token = ++state.liveCameraToken;
+    state.liveCameraOpening = true;
     const previous = state.liveStream;
     state.liveStream = null;
     state.liveCameraEnabled = false;
@@ -747,20 +750,21 @@
     updateLiveControls();
     setLiveStatus(t("liveCallConnecting"));
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: facingMode },
-          width: { ideal: 1280 },
-          height: { ideal: 960 },
-        },
-        audio: false,
-      });
+      const video = { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } };
+      // USB and virtual cameras often have a device ID but no facing mode.
+      if (switchFrom?.deviceId && !switchFrom.facingMode && navigator.mediaDevices.enumerateDevices) {
+        const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+        if (!state.liveActive || token !== state.liveCameraToken) return false;
+        const other = devices.find(d => d.kind === "videoinput" && d.deviceId && d.deviceId !== switchFrom.deviceId);
+        if (other) video.deviceId = { exact: other.deviceId };
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       if (!state.liveActive || token !== state.liveCameraToken) {
         stream.getTracks().forEach((track) => track.stop());
         return false;
       }
       state.liveStream = stream;
-      state.liveFacing = facingMode;
+      state.liveFacing = stream.getVideoTracks()[0]?.getSettings().facingMode || facingMode;
       state.liveCameraEnabled = true;
       const videoTrack = stream.getVideoTracks()[0];
       if (videoTrack) {
@@ -773,10 +777,12 @@
           stopLiveRecognition();
           updateLiveControls();
           setLiveStatus(t("cameraError"));
+          scheduleListening();
         }, { once: true });
       }
       $("liveVideo").srcObject = stream;
       await $("liveVideo").play();
+      if (token !== state.liveCameraToken || !state.liveActive) return false;
       updateLiveControls();
       setLiveStatus(t("liveReady"));
       return true;
@@ -796,6 +802,8 @@
           : "cameraError";
       setLiveStatus(t(key));
       return false;
+    } finally {
+      if (token === state.liveCameraToken) state.liveCameraOpening = false;
     }
   }
   const idleReminderDelay = 45000;
@@ -828,7 +836,7 @@
   }
   const recognitionRetryDelays = [1000, 2000, 4000];
   function canListenInCall() {
-    return state.liveActive && state.liveMicEnabled && state.liveCameraEnabled &&
+    return state.liveActive && state.liveMicEnabled && !state.liveCameraOpening &&
       !document.hidden && !state.liveBusy && !state.livePlayback && !state.speaking;
   }
   function stopLiveRecognition() {
@@ -904,25 +912,20 @@
     };
     rec.onresult = (event) => {
       if (state.liveRecognition !== rec) return;
-      let interim = "";
-      let finalText = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) finalText += result[0].transcript + " ";
-        else interim += result[0].transcript;
-      }
-      if (interim.trim() || finalText.trim()) {
-        resetIdleReminder();
-        resumeIdleReminder();
-      }
-      if (interim) $("liveQuestionText").textContent = interim.trim();
-      if (finalText.trim()) {
-        state.liveRecognitionRetries = 0;
-        const question = finalText.trim();
-        $("liveQuestionText").textContent = question;
-        stopLiveRecognition();
-        if (!handleLiveCommand(question)) void askLiveQuestion(question);
-      }
+      // Results include earlier final segments. Route the complete utterance only
+      // once every segment is final, including any qualifier after a command.
+      const results = Array.from(event.results);
+      const question = results.map(result => result[0].transcript.trim()).join(" ").trim();
+      if (!question) return;
+      resetIdleReminder();
+      resumeIdleReminder();
+      $("liveQuestionText").textContent = question;
+      if (!results.every(result => result.isFinal)) return;
+      state.liveRecognitionRetries = 0;
+      stopLiveRecognition();
+      const action = matchLiveCommand(question);
+      if (action) void runLiveCommand(action);
+      else void askLiveQuestion(question);
     };
     function resumeAfterEnd() {
       // A quiet, established session can expire normally. Rapid empty starts
@@ -966,22 +969,68 @@
       }
     }
   }
-  function handleLiveCommand(text) {
-    const command = text.toLowerCase().replace(/[َ-ْ؟?!.،,]/g, "").trim();
-    if (["end call", "end the call", "انه المكالمة", "أنهِ المكالمة", "أنهي المكالمة", "أنه المكالمة"].includes(command)) {
-      endLiveCall();
-      return true;
-    }
-    if (["switch camera", "flip camera", "بدل الكاميرا", "تبديل الكاميرا"].includes(command)) {
-      $("liveFlipCamera").click();
-      return true;
-    }
-    if (["mute microphone", "mute mic", "اكتم الميكروفون", "اكتم المايك"].includes(command)) {
+  const liveCommands = {
+    cameraOn: /^(?:(?:شغل|شغلي|افتح|افتحي|تشغيل) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn on|switch on|open|enable|start) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera on)$/,
+    cameraOff: /^(?:(?:طف|طفي|اطف|اطفي|اطفئ|اطفئي|وقف|وقفي|اوقف|اوقفي|ايقاف|قفل|قفلي|اقفل|اقفلي|سكر|سكري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn off|switch off|close|disable|stop) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera off)$/,
+    cameraFlip: /^(?:(?:بدل|بدلي|تبديل|قلب|اقلب|اقلبي|حول|حولي|غير|غيري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:flip|switch|swap) (?:the |my )?cameras?)$/,
+    endCall: /^(?:(?:انه|انهي|انهاء|سكر|سكري|قفل|قفلي|اقفل|اقفلي|اقطع|اقطعي) (?:المكالمه|الاتصال|الخط)|end (?:the |this )?call|hang up)$/,
+    muteMic: /^(?:اكتم (?:الميكروفون|المايك)|mute (?:the |my )?(?:microphone|mic))$/,
+  };
+  function matchLiveCommand(text) {
+    if (/[؟?]/u.test(text)) return;
+    const phrase = text.normalize("NFKC").toLowerCase()
+      .replace(/[\u064b-\u065f\u0670ـ]/gu, "").replace(/[أإآٱ]/gu, "ا").replace(/ة/gu, "ه")
+      .replace(/[،,.!]/gu, " ").trim().replace(/\s+/gu, " ")
+      .replace(/^(?:(?:يا بصير|بصير|لو سمحتي?|من فضلك|تكفى|تكفين|please|(?:hey )?(?:basir|baseer)) )+/u, "")
+      .replace(/ (?:لو سمحتي?|من فضلك|تكفى|تكفين|please)$/u, "");
+    return Object.keys(liveCommands).find(action => liveCommands[action].test(phrase));
+  }
+  async function confirmLiveAction(message) {
+    $("liveCommandNotice").textContent = message;
+    await speakInCall(message, prefs.language, true);
+    scheduleListening();
+  }
+  async function runLiveCommand(action) {
+    if (action === "endCall") return endLiveCall();
+    if (action === "muteMic") {
       releaseLiveMic();
-      setLiveStatus(t("liveMicPaused"));
-      return true;
+      return confirmLiveAction(t("liveMicPaused"));
     }
-    return false;
+    return changeLiveCamera(action, true);
+  }
+  async function changeLiveCamera(action, voice = false) {
+    if (!state.liveActive) return;
+    const on = state.liveCameraEnabled;
+    let message;
+    if (action === "cameraOff") {
+      stopLiveCamera();
+      message = t("liveCameraOff");
+    } else if (action === "cameraOn" && on) {
+      message = t("liveCameraOn");
+    } else if (action === "cameraFlip" && !on) {
+      message = t("liveCameraOff");
+    } else {
+      stopLiveRecognition();
+      const before = state.liveStream?.getVideoTracks()[0]?.getSettings();
+      const next = state.liveFacing === "environment" ? "user" : "environment";
+      const opening = openLiveCamera(action === "cameraFlip" ? next : state.liveFacing, before);
+      const token = state.liveCameraToken;
+      const ready = await opening;
+      if (!state.liveActive || token !== state.liveCameraToken) return;
+      if (!ready) message = $("liveCallStatus").textContent;
+      else if (action === "cameraOn") message = t("liveCameraOn");
+      else {
+        const after = state.liveStream.getVideoTracks()[0].getSettings();
+        const switched = (before?.deviceId && after.deviceId && before.deviceId !== after.deviceId) ||
+          (before?.facingMode && after.facingMode && before.facingMode !== after.facingMode);
+        message = t(switched ? "liveCameraSwitched" : "liveSwitchUnconfirmed");
+      }
+    }
+    if (voice) await confirmLiveAction(message);
+    else {
+      setLiveStatus(message);
+      scheduleListening();
+    }
   }
   function scheduleListening(delay = 450) {
     if (!canListenInCall() || state.liveRecognition || state.liveRestartTimer) return;
@@ -1050,7 +1099,7 @@
   async function askLiveQuestion(question) {
     if (!state.liveActive || state.liveBusy) return;
     if (!state.liveCameraEnabled) {
-      setLiveStatus(t("liveNoCameraFrame"));
+      await confirmLiveAction(t("liveNoCameraFrame"));
       return;
     }
     if (state.livePlayback) interruptLiveSpeech();
@@ -1161,6 +1210,7 @@
     state.liveActive = true;
     state.liveStarted++;
     state.liveTurns = [];
+    $("liveCommandNotice").textContent = "";
     $("liveTurns").replaceChildren();
     $("liveHistory").open = false;
     const call = state.liveStarted;
@@ -1173,8 +1223,8 @@
     $("liveVisionDialog").showModal();
     updateLiveControls();
     const guide = speakInCall(t("liveStartGuide"), prefs.language, true);
-    const [ready] = await Promise.all([openLiveCamera(state.liveFacing), acquireLiveMic(), guide]);
-    if (ready && state.liveActive && state.liveStarted === call) scheduleListening();
+    await Promise.all([openLiveCamera(state.liveFacing), acquireLiveMic(), guide]);
+    if (state.liveActive && state.liveStarted === call) scheduleListening();
   }
   function endLiveCall(restoreFocus = true) {
     if (!state.liveActive && !$("liveVisionDialog").open) return;
@@ -1199,7 +1249,7 @@
     setState("idle");
     if (restoreFocus) {
       $("startLiveVision").focus();
-      announce(t("liveEndGuide"));
+      notify("liveEndGuide", { speak: false });
       if (!prefs.screenReader) void speech.speak(t("liveEndGuide"));
     }
   }
@@ -1213,25 +1263,9 @@
     void askLiveQuestion(question);
   });
   $("startLiveVision").addEventListener("click", startLiveCall);
-  $("liveCameraToggle").addEventListener("click", async () => {
-    if (!state.liveActive) return;
-    if (state.liveCameraEnabled) {
-      stopLiveRecognition();
-      stopLiveCamera();
-      updateLiveControls();
-      setLiveStatus(t("liveCameraPaused"));
-    } else {
-      const ready = await openLiveCamera(state.liveFacing);
-      if (ready && state.liveMicEnabled) startLiveRecognition();
-    }
-  });
-  $("liveFlipCamera").addEventListener("click", async () => {
-    if (!state.liveActive || !state.liveCameraEnabled) return;
-    const next = state.liveFacing === "environment" ? "user" : "environment";
-    stopLiveRecognition();
-    const ready = await openLiveCamera(next);
-    if (ready && state.liveMicEnabled) startLiveRecognition();
-  });
+  $("liveCameraToggle").addEventListener("click", () =>
+    changeLiveCamera(state.liveCameraEnabled ? "cameraOff" : "cameraOn"));
+  $("liveFlipCamera").addEventListener("click", () => changeLiveCamera("cameraFlip"));
   $("liveMicToggle").addEventListener("click", () => {
     if (!state.liveActive) return;
     if (state.liveMicEnabled) {
@@ -1250,7 +1284,7 @@
     endLiveCall();
   });
   $("liveVisionDialog").addEventListener("close", () => {
-    if (state.liveActive) endLiveCall(false);
+    if (state.liveActive && !$("liveVisionDialog").open) endLiveCall(false);
   });
 
   $("vqaForm").addEventListener("submit", async (event) => {
