@@ -33,6 +33,9 @@ def exercise(browser, url):
     page.add_init_script(FAKE_RECOGNIZER)
     errors, submissions = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    # Freeze browser timers so retry-state assertions are deterministic.
+    page.clock.install(time="2030-01-01T00:00:00Z")
+    page.clock.pause_at("2030-01-01T00:00:02Z")
     # Hold the request to test duplicate and late events during processing.
     page.route("**/ask", lambda route: submissions.append(route))
     page.goto(url)
@@ -44,6 +47,7 @@ def exercise(browser, url):
     page.wait_for_function("document.querySelector('#liveMicToggle').getAttribute('aria-pressed') === 'true'")
     page.locator("#liveCameraToggle").click()
     expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+    page.clock.fast_forward(450)
 
     def turns():
         return page.evaluate("attempts.length")
@@ -65,7 +69,6 @@ def exercise(browser, url):
     wait_for_attempt(1)
     expect(page.locator("#liveSend")).to_be_enabled()
     assert page.evaluate("attempts[0].lang") == "ar-SA"
-    page.clock.install()
     assert not submissions
 
     # Repeated error/end pairs each own one delayed retry, even after onstart.
