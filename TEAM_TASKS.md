@@ -14,21 +14,23 @@
 - Coordinate model selection and technical limitations with Deem.
 - Keep model-development changes on the model branch and use reviewed pull requests.
 
-### Deem — Model Training & Evaluation, Frontend & Accessibility, Orb V12 & Final Integration
+### Deem — Model Training & Evaluation, Frontend Development & System Integration
 - **Model Training & Evaluation:** maintain the answerability baseline results; review the shared 100-item BLIP/Qwen evaluation, scoring limitations, qualitative failure cases, and final evaluation write-up.
 - **Frontend:** own the user-facing interface, Arabic/English behavior, Live Vision interactions, and frontend integration with the backend API.
-- **Accessibility:** verify labels, keyboard navigation, focus behavior, status announcements, screen-reader behavior, reduced motion, and responsive layouts.
+- **Accessibility implementation:** develop and fix labels, keyboard navigation, focus behavior, status announcements, reduced motion and responsive layouts; address issues reported by Bayader.
 - **Orb V12:** own the frontend integration of the Blender V12 asset, the five UI states, transitions, audio-reactive behavior, fallback, and lifecycle checks.
-- **Final Integration & Release QA:** verify that the frontend, selected model, API, voice features, and Orb work together; maintain acceptance evidence and the release checklist.
+- **Final integration:** integrate the frontend, selected model, API, voice features and Orb; maintain automated developer tests and fix integration defects. Coordinate final acceptance with Bayader, who owns QA.
 - Coordinate with Jumanah for model outputs, Hanan for backend/API behavior, and Aseel for the evaluation sample and reference data.
 
 ### Hanan — Backend & Integration
 - Own the backend API, model-serving integration, request validation, error handling, and deployment configuration.
 - Coordinate API contracts and end-to-end verification with Deem and Jumanah.
 
-### Bayader — Accessibility Review Support
-- Support Deem with independent accessibility review and manual checks when available.
-- Report issues with clear reproduction steps; do not assume ownership of Deem's frontend or Orb deliverables.
+### Bayader — Quality Assurance (QA) & Accessibility Testing
+- Initial contribution: frontend and accessibility development before the handover to Deem.
+- Own QA and manual acceptance testing across desktop, mobile and supported browsers, including NVDA/VoiceOver, keyboard navigation, contrast, text sizing, camera/microphone, voice commands and error states.
+- Document test results and reproduction steps; coordinate fixes and retesting with Deem and Hanan.
+- Write the Accessibility & Testing section of the report. Existing automated developer tests remain credited to their actual contributors.
 
 ## Working rules
 - Each owner works on her feature branch.
