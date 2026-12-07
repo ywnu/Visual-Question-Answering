@@ -39,12 +39,19 @@ Four cases are described in `experiments/WEEK15_FINAL_EVALUATION_DRAFT.md`. They
 
 ## 3. Frontend, Accessibility, and Orb V12 — QA status
 
-### Automated checks passed in GitHub Actions
-Run: [BASIR Independent QA](https://github.com/ywnu/Visual-Question-Answering/actions/runs/47778242337)
-- JavaScript syntax checks, including `orb-runtime.js` and `orb-controller.js`: PASS.
+### Automated and browser checks passed in GitHub Actions
+Run: [BASIR Independent QA — all jobs passed](https://github.com/ywnu/Visual-Question-Answering/actions/runs/47780977995)
+- JavaScript syntax checks, including `orb-runtime.js`, `orb-controller.js`, and `live-audio.js`: PASS.
 - Spoken command routing cases: PASS (13 cases).
 - Orb V12 controller tests: PASS (five authored states, direction/axis, audio input isolation, error morph, reduced motion).
 - Integrated API contract tests: PASS (six tests; no ML model download required).
+- Responsive layout and keyboard settings: PASS across nine widths (320–1920 px), Arabic RTL and English LTR.
+- Live Vision virtual-media browser tests: PASS for Arabic/English camera commands, 45-second inactivity/reminder behavior, speech-recognition recovery, and call cleanup.
+- The tests use Chromium virtual devices and a model-disabled API server; they do not replace real-device/GPU or screen-reader testing.
+
+### Frontend fix verified
+- Reset the Live Vision idle window when a question is submitted, including typed questions, so a full 45-second listening window starts after processing and spoken playback.
+- Keep the camera off at call startup for privacy while allowing microphone recognition to listen for camera-control commands.
 
 ### Pull request
 PR #7 — [Add independent BASIR QA checks](https://github.com/ywnu/Visual-Question-Answering/pull/7)
