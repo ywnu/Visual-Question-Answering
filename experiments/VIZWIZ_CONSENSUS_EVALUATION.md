@@ -24,6 +24,23 @@
 - Recorded latency: BLIP mean 0.784 s, median 0.740 s, p90 0.854 s; Qwen mean 3.085 s, median 3.008 s, p90 5.168 s. These are descriptive only, not a controlled speed comparison: BLIP ran on CPU, Qwen on Tesla T4, and Qwen used mixed image-resolution settings.
 - Mean generated answer length in this CSV is approximately 6 characters for BLIP and 131 characters for Qwen. This large output-style difference is one reason Exact Match and consensus scores must not be treated as a complete semantic-quality assessment.
 
+## Paired exact-match error profile
+
+Using the same lowercase/whitespace exact-match rule as the original comparison, the 100 paired predictions fall into these groups:
+
+| Paired outcome | Items |
+|---|---:|
+| Both models matched at least one reference | 4 |
+| BLIP matched; Qwen did not | 27 |
+| Qwen matched; BLIP did not | 1 |
+| Neither model matched | 68 |
+
+This is a lexical comparison only. It does not establish which answer is semantically correct when neither matches a reference, nor does it validate grounding against the image.
+
+Illustrative Qwen-only lexical match: for “Which one am I using?”, Qwen answered “Samsung”, matching the references “samsung” / “samsung mobile phone”; BLIP answered “phone”, which did not match exactly. This is one sample case, not evidence of broad superiority.
+
+For many BLIP-only matches, Qwen produced a much longer explanatory response where the references were short labels or brief answers. The long response may contain relevant information, but the reference-string metric cannot establish whether it is visually grounded or useful. Human review of the image and answer is required before making a semantic-quality claim.
+
 ## What the metric means
 
 VizWiz provides ten human reference answers for each image-question pair. Its VQA task uses the VQA challenge's leave-one-annotator-out accuracy: for each of the ten possible held-out annotators, compare the prediction with the other nine references, award `min(1, matches / 3)`, then average the ten scores. The scorer ports the text normalization and scoring loop from the public GT-Vision-Lab VQA evaluator.
