@@ -41,6 +41,12 @@ A separate draft PR #4 reports VQA leave-one-out consensus scores on the same 10
 - A keyword-only uncertainty cue appeared in 6/32 Qwen outputs labeled unanswerable and 0/32 BLIP outputs. This is not a validated abstention metric.
 - PR #4 received a review note confirming the aggregate recalculation and recommending broader unit tests. PR #4 remains a draft pending its owner review.
  
+### Independent paired error analysis added
+- Recomputed the 100 paired predictions from the committed CSV: both models matched at least one reference on 4 items; BLIP-only matches on 27; Qwen-only match on 1; neither matched on 68.
+- This is a lexical comparison, not a semantic-quality verdict. The images must be reviewed alongside each question, reference set, and prediction before claiming which model is more accurate or safer.
+- The Qwen-only match example is “Which one am I using?”: Qwen answered “Samsung”, matching the references; BLIP answered “phone”.
+- The scorer's expanded tests cover every possible 0–10 matching-reference count and ensure failed/empty calls remain in the denominator. CI passed: [VizWiz scorer tests](https://github.com/ywnu/Visual-Question-Answering/actions/runs/47783288202).
+
 ### Qualitative cases already documented
 Four cases are described in `experiments/WEEK15_FINAL_EVALUATION_DRAFT.md`. They are illustrative examples only, not a statistical semantic-accuracy estimate. Keep human image review distinct from matching against reference text.
 
