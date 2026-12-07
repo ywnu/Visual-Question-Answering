@@ -1,128 +1,73 @@
-# Basir — VQA Model Guide
+# Basir | Qwen2.5-VL — Model Development Guide
 
-## 1. Overview
+**Owner:** Jumanah — VQA Model Development  
+**Status as of 7 December 2026:** standalone T4 inference and standalone FastAPI smoke test verified; final deployed GPU website acceptance not yet documented.
 
-Basir is a Visual Question Answering (VQA) project designed to assist blind and visually impaired users.
+## Overview and model decision
 
-The model receives an image and a question, then generates a short answer based on the visible content.
+Basir uses the pretrained `Qwen/Qwen2.5-VL-3B-Instruct` model as its bilingual VQA candidate. The model processes an image and a question and generates a text answer. The project's implementation supports Arabic and English inputs; it is not a fine-tuned or newly trained model.
 
-**Selected model:** Qwen2.5-VL-3B-Instruct
-**Model source:** `Qwen/Qwen2.5-VL-3B-Instruct`
-**Supported question languages:** Arabic and English
+Qwen was selected as a candidate because the application requires Arabic as well as English question answering. BLIP (`Salesforce/blip-vqa-base`) is retained as a baseline and possible fallback. Do not claim Qwen is more accurate overall based on the 100-sample exact-match comparison.
 
-## 2. Project Files
+## Files and responsibilities
 
-* `src/vqa_model.py` — Main VQA implementation.
-* `src/vqa_model_qwen3.py` — Previous model retained for comparison.
-* `test_vqa.py` — Local testing script.
-* `requirements.txt` — Required Python packages.
+| File | Purpose |
+| --- | --- |
+| `src/vqa_model_gpu.py` | CUDA/FP16 Qwen implementation for T4 Colab-style inference; model loads at import |
+| `src/vqa_model.py` | Separate legacy CPU-oriented implementation, not the verified T4 configuration |
+| `qwen_api.py` | Standalone FastAPI adapter with model loading in lifespan |
+| `evaluate_qwen.py` | CSV-driven evaluator |
+| `outputs/qwen_week12_100_FINAL.csv` | Final 100 prediction rows (mixed image settings) |
+| `docs/WEEK12_QWEN_EVALUATION.md` | Evaluation methodology, results, caveats, and API test details |
+| `docs/WEEK12_QWEN_QUALITY_REVIEW.md` | Textual review of response quality |
+| `docs/WEEK15_QWEN_ARABIC_SPOT_CHECKS.md` | Five Arabic/OCR/blurred-image spot checks |
+| `docs/MODEL_ARCHITECTURE_AND_DEVELOPMENT.md` | Report-ready academic section |
 
-## 3. Installation
+## Standalone GPU implementation
 
-Use Python 3.11 in a virtual environment.
-
-Install the required packages from the project root:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-The first execution requires an internet connection to download the model from Hugging Face.
-
-The model weights are not included in the GitHub repository.
-
-## 4. Using the Model
-
-Import the `answer_question()` function:
+The verified standalone GPU implementation is:
 
 ```python
-from src.vqa_model import answer_question
-
-image_path = "path/to/image.jpg"
-question = "ما الشيء الموجود في الصورة؟"
-
-answer = answer_question(image_path, question)
-
+from src.vqa_model_gpu import answer_question
+answer = answer_question("path/to/image.jpg", "ما الشيء الموجود في الصورة؟")
 print(answer)
 ```
 
-For English questions:
+The Colab/T4 configuration uses CUDA, FP16, eager attention, a reduced image processor range (`min_pixels=256*28*28`, `max_pixels=512*28*28`), `max_new_tokens=80`, and deterministic decoding (`do_sample=False`). The implementation validates the image and question, constructs an Arabic/English image+text chat prompt, runs inference, and returns a `str`.
 
-```python
-answer = answer_question(
-    "path/to/image.jpg",
-    "What is in this image?"
-)
+**Environment reproducibility note:** the post-evaluation T4 smoke test recorded Transformers 4.57.6; versions in the standalone `requirements.txt` may differ from that observed test and are not a guarantee of exact Colab reproducibility. Use the recorded environment details in the Week 12 report; capture a fresh `pip freeze` and GPU name for any final formal rerun.
 
-print(answer)
-```
+## Evaluation and speed
 
-The function accepts an image path or a PIL Image object.
+Aseel's fixed sample contains 100 VizWiz validation image-question pairs (68 labeled answerable, 32 unanswerable). The initial T4 run completed 57 items and encountered CUDA memory errors on 43; all 43 were subsequently retried at a reduced image resolution. The committed CSV has 100 successful inference statuses, **not** 100 correct answers.
 
-**Input:** Image and question.
-**Output:** Answer as a Python string.
+The mixed-run mean recorded inference time was ~3.08 seconds per item, excluding weight loading. Treat this as historical, nonuniform execution timing and not a controlled speed comparison with BLIP.
 
-## 5. Initial Testing
+The five later Arabic spot checks demonstrated one accurate English-title transcription from an image, meaningful image descriptions with minor wording issues, and appropriate uncertainty on strongly blurred images. They are limited qualitative evidence.
 
-The model was tested locally with Arabic and English questions.
+## Verified API test — standalone only
 
-Observed results included:
+The `qwen_api.py` adapter was tested on Colab Tesla T4 with `with TestClient(app) as client`, enabling the FastAPI lifespan to load the **real Qwen model** (no Mock). Observed responses:
 
-* Correct identification of a keyboard in English.
-* Correct identification of a keyboard in Arabic.
-* Correct identification of a Hello Kitty character in Arabic.
-* Description of multiple objects in an image, with some minor inaccuracies.
+- `GET /health`: HTTP 200; `model_loaded=true`, `model=Qwen/Qwen2.5-VL-3B-Instruct`, `device=cuda`.
+- `POST /ask`: HTTP 200, question `ما لون الصورة؟ أجب بكلمة عربية واحدة.` with a **programmatically generated 448×448 solid-blue PNG**; result `اللون الأزرق`, `model_connected=true`.
 
-These are preliminary functional tests, not a full accuracy evaluation.
+This does **not** verify a real photograph through `/ask`, integration with Hanan's legacy backend, a deployed site, or voice features.
 
-## 6. GPU Setup and Performance
+## Later website integration — separate branch
 
-- Model: `Qwen/Qwen2.5-VL-3B-Instruct`
-- Tested GPU: NVIDIA Tesla T4 with 14.56 GiB available in Colab
-- GPU configuration: CUDA, FP16, `attn_implementation="eager"`
-- Tested Colab versions: PyTorch `2.11.0+cu130`, Transformers `4.57.6`
-- GPU memory allocated after loading: approximately 7.0 GiB
+The `feature/final-integration` branch includes a new `basir_api.py` and `backend/runtime.py` which select **one model at a time**, BLIP or Qwen, with a separate runtime/quantization configuration. Its documented tests found correct answers to a generated red-circle image in Arabic and English via CPU BF16 web/API inference. This is independent of the standalone T4 test; do not assume the same GPU memory or latency.
 
-### Reproduce the Colab test
+See the integration branch's `README.md` and `docs/qa/README.md` for launch commands and remaining deployment checks. **Do not merge or overwrite integration files without Hanan/Diyam's review.**
 
-1. Open the [Basir evaluation notebook](https://colab.research.google.com/drive/1gUBXoOK_eIM1ak04f6B5LdawOCe94NOe?usp=sharing).
-2. Select **Runtime → Change runtime type** and choose **T4 GPU**.
-3. Select **Runtime → Run all**. The first run downloads the model weights.
-4. Check the final cell for the Arabic and English answers and timings.
+## Remaining acceptance
 
-A fresh Colab session measured 11.59 seconds for one English question and
-4.83 seconds for one Arabic question on the same image. Each timing covers
-one call to `answer_question()` after model loading. The Arabic answer mixed
-scripts and ended mid-sentence.
+1. Run the final selected web integration with a **real-world image** in both languages, recording response, model name, inference device, latency, and any failures.
+2. Verify CUDA/4-bit or the team's actual deployment configuration on the intended hardware and ensure BLIP fallback is visible.
+3. Coordinate the model-selection decision with Diyam; document quality and timing caveats.
+4. Finalize the model subsection for the academic report using `docs/MODEL_ARCHITECTURE_AND_DEVELOPMENT.md`.
 
-For backend integration, use `answer_question(image, question) -> str`.
-The Colab notebook applies the GPU and chat-template compatibility changes
-to its checkout. FastAPI integration with Qwen is pending verification.
-## 7. Backend Integration
+## Official references
 
-The backend can import the main function:
-
-```python
-from src.vqa_model import answer_question
-```
-
-Example:
-
-```python
-result = answer_question(image, question)
-```
-
-The returned value is a string that can be included in an API response.
-
-The model currently loads when its Python module is imported. Backend initialization and GPU deployment require further integration testing.
-
-## 8. Current Status
-
-The model is ready for initial integration and further evaluation.
-
-Remaining work includes:
-
-* Testing integration with FastAPI.
-* Measuring inference speed on a GPU.
-* Evaluating accuracy on a larger image dataset.
-* Testing the complete frontend-to-backend workflow.
+- Qwen technical report: https://arxiv.org/abs/2502.13923
+- Model card: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
