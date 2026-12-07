@@ -136,7 +136,7 @@ def processing_and_playback(browser, url):
     page.evaluate("utterance.onend()")
     advance(450)
     wait_for(page, "!!window.rec")
-    advance(14999)
+    advance(44999)
     assert page.evaluate("notices") == []
     advance(1)
     assert page.evaluate("notices") == [EN]
