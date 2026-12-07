@@ -39,6 +39,11 @@ def exercise(browser, url):
     page.click("#startLiveVision")
     mic = page.locator("#liveMicToggle")
     status = page.locator("#liveCallStatus")
+    # This test exercises actual question submission/recovery, so enable the
+    # camera explicitly; camera-off voice control is covered by check_live_commands.py.
+    page.wait_for_function("document.querySelector('#liveMicToggle').getAttribute('aria-pressed') === 'true'")
+    page.locator("#liveCameraToggle").click()
+    expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
 
     def turns():
         return page.evaluate("attempts.length")
