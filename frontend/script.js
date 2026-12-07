@@ -1141,6 +1141,9 @@
   }
   async function askLiveQuestion(question) {
     if (!state.liveActive || state.liveBusy) return;
+    // A submitted question is user activity; start a fresh idle window after
+    // processing and spoken playback finish, including typed questions.
+    resetIdleReminder();
     if (!state.liveCameraEnabled) {
       await confirmLiveAction(t("liveNoCameraFrame"));
       return;
