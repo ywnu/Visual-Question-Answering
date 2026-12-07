@@ -76,6 +76,8 @@ jobs:
           done
           cat /tmp/basir.log
           exit 1
+      - name: Test responsive layout, language direction and keyboard settings
+        run: python scripts/check_layout.py --url http://127.0.0.1:8000/
       - name: Test spoken commands in Arabic and English
         run: python scripts/check_live_commands.py --url http://127.0.0.1:8000/
       - name: Test inactivity reminder and reconnect behavior
