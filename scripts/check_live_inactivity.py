@@ -50,8 +50,9 @@ def open_call(browser, url, language, screen_reader):
       }).observe(target, {childList:true, subtree:true});
     }""")
     page.locator("#startLiveVision").dispatch_event("click")
-    wait_for(page, """document.querySelector('#liveVideo').videoWidth > 0 &&
-        document.querySelector('#liveMicToggle').getAttribute('aria-pressed') === 'true'""")
+    # Live Vision starts with the camera OFF for privacy. The microphone
+    # must still listen so the user can turn the camera on by voice.
+    wait_for(page, "document.querySelector('#liveMicToggle').getAttribute('aria-pressed') === 'true'")
     if not screen_reader:
         wait_for(page, "!!window.utterance")
         page.evaluate("utterance.onend()")
@@ -105,7 +106,7 @@ def speech_and_reconnect(browser, url):
     assert page.evaluate("notices") == [AR, AR]
     assert not page.locator("#liveVisionDialog").is_visible()
     page.locator("#startLiveVision").dispatch_event("click")
-    wait_for(page, "document.querySelector('#liveVideo').videoWidth > 0")
+    wait_for(page, "document.querySelector('#liveMicToggle').getAttribute('aria-pressed') === 'true'")
     advance(450)
     wait_for(page, "!!window.rec")
     advance(44000)
@@ -117,6 +118,8 @@ def speech_and_reconnect(browser, url):
 
 def processing_and_playback(browser, url):
     page = open_call(browser, url, "en", False)
+    page.locator("#liveCameraToggle").click()
+    wait_for(page, "document.querySelector('#liveVideo').videoWidth > 0")
     advance = page.clock.fast_forward
     requests = []
     page.route("**/ask", lambda route: requests.append(route))
