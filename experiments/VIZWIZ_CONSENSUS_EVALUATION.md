@@ -16,6 +16,14 @@
 | Answerable items (68) | 29.26% | 6.18% |
 | Unanswerable items (32) | 7.50% | 0.00% |
 
+## Independent verification and output profile
+
+- The scorer was independently recomputed from the committed 100-row CSV. The reported consensus and normalized Exact Match aggregates reproduce exactly.
+- Automated CI passed: [VizWiz Consensus Scorer Tests](https://github.com/ywnu/Visual-Question-Answering/actions/runs/47783288202). The job runs the unit tests and recomputes the 100-item summary.
+- The CSV records successful calls for all 100 items for both models (no failed or empty calls in this sample). The scorer still keeps failed/empty calls in the denominator if they occur in future runs.
+- Recorded latency: BLIP mean 0.784 s, median 0.740 s, p90 0.854 s; Qwen mean 3.085 s, median 3.008 s, p90 5.168 s. These are descriptive only, not a controlled speed comparison: BLIP ran on CPU, Qwen on Tesla T4, and Qwen used mixed image-resolution settings.
+- Mean generated answer length in this CSV is approximately 6 characters for BLIP and 131 characters for Qwen. This large output-style difference is one reason Exact Match and consensus scores must not be treated as a complete semantic-quality assessment.
+
 ## What the metric means
 
 VizWiz provides ten human reference answers for each image-question pair. Its VQA task uses the VQA challenge's leave-one-annotator-out accuracy: for each of the ten possible held-out annotators, compare the prediction with the other nine references, award `min(1, matches / 3)`, then average the ten scores. The scorer ports the text normalization and scoring loop from the public GT-Vision-Lab VQA evaluator.
