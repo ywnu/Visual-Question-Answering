@@ -34,6 +34,13 @@ A separate draft PR #4 reports VQA leave-one-out consensus scores on the same 10
 - These are offline calculations, not EvalAI/full-validation scores or human semantic-quality measurements.
 - PR #4 is still a draft against `feature/evaluation`; review its scorer/tests and ensure the intended evaluation branch contains the approved version before citing it as an accepted report result.
 
+### Independent model-evaluation audit
+- Recomputed the committed 100-row CSV independently; the normalized Exact Match and consensus aggregates in PR #4 reproduce exactly.
+- Added `docs/qa/MODEL_EVALUATION_AUDIT.md` with subset results, output-length diagnostics, interpretation guardrails, and official metric references.
+- Output-length diagnostic: BLIP mean 1.3 words (median 1); Qwen mean 23.1 words (median 14). This explains a potential string-match penalty for verbose answers but does not establish semantic correctness.
+- A keyword-only uncertainty cue appeared in 6/32 Qwen outputs labeled unanswerable and 0/32 BLIP outputs. This is not a validated abstention metric.
+- PR #4 received a review note confirming the aggregate recalculation and recommending broader unit tests. PR #4 remains a draft pending its owner review.
+ 
 ### Qualitative cases already documented
 Four cases are described in `experiments/WEEK15_FINAL_EVALUATION_DRAFT.md`. They are illustrative examples only, not a statistical semantic-accuracy estimate. Keep human image review distinct from matching against reference text.
 
