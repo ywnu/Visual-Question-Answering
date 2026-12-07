@@ -95,10 +95,31 @@ def check(url, browser_name, captures, axe_path):
 
         # Exercise Live Vision controls with browser-owned media APIs mocked.
         page.evaluate("""() => {
+          const makeTrack = (kind) => ({
+            kind, readyState: 'live',
+            stop() { this.readyState = 'ended'; },
+            getSettings() { return {
+              echoCancellation: true, facingMode: 'environment',
+              deviceId: kind === 'video' ? 'fake-camera' : 'fake-microphone'
+            }; },
+            addEventListener() {}
+          });
+          const makeStream = (kind) => {
+            const track = makeTrack(kind);
+            return {
+              getTracks: () => [track],
+              getAudioTracks: () => kind === 'audio' ? [track] : [],
+              getVideoTracks: () => kind === 'video' ? [track] : []
+            };
+          };
           Object.defineProperty(navigator, 'mediaDevices', {
             configurable: true,
-            value: { getUserMedia: async () => new MediaStream() }
+            value: {
+              getUserMedia: async ({audio, video}) => makeStream(audio ? 'audio' : 'video'),
+              enumerateDevices: async () => []
+            }
           });
+          window.BasirMicMeter = () => () => {};
           HTMLMediaElement.prototype.play = () => Promise.resolve();
           window.SpeechRecognition = class {
             start() { this.onstart?.(); }
@@ -108,8 +129,12 @@ def check(url, browser_name, captures, axe_path):
         }""")
         page.locator("#startLiveVision").click()
         expect(page.locator("#liveVisionDialog")).to_have_js_property("open", True)
-        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+        # Privacy-first startup: microphone can listen for voice commands while
+        # camera remains off until the user explicitly enables it.
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "false")
         expect(page.locator("#liveMicToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveCameraToggle").click()
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#liveFlipCamera").click()
         expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#liveMicToggle").click()
