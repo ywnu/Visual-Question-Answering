@@ -113,7 +113,7 @@ async def protection(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Permissions-Policy"] = "camera=(self), microphone=(self)"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-tVrLDG7mHLf3hyRcJwPmy4PIN+ntXc+dw0jTu2IUQY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; "
         "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'")
     if request.url.path in ("/health", "/config", "/ask", "/tts"):
