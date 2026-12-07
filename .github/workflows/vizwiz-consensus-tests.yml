@@ -1,0 +1,25 @@
+name: VizWiz Consensus Scorer Tests
+
+on:
+  push:
+    branches:
+      - feature/evaluation-vizwiz-consensus
+  pull_request:
+    branches:
+      - feature/evaluation
+
+permissions:
+  contents: read
+
+jobs:
+  scorer-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run scorer unit tests
+        run: python -m unittest discover -s experiments -p "test_vizwiz_consensus.py" -v
+      - name: Recompute 100-item comparison
+        run: python experiments/score_vizwiz_consensus.py
