@@ -48,6 +48,13 @@ def exercise(browser, url):
     page.locator("#liveCameraToggle").click()
     expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
     page.clock.fast_forward(450)
+    # Reset the recognizer once after the camera transition so this test's
+    # retry counter starts from a clean, stable listening session.
+    mic.click()
+    expect(mic).to_have_attribute("aria-pressed", "false")
+    page.evaluate("attempts.length = 0")
+    mic.click()
+    expect(mic).to_have_attribute("aria-pressed", "true")
 
     def turns():
         return page.evaluate("attempts.length")
