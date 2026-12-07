@@ -85,7 +85,47 @@ PR #7 — [Add independent BASIR QA checks](https://github.com/ywnu/Visual-Quest
 
 Do not mark these manual checks PASS based only on source-code presence or controller unit tests.
 
-## 4. Final submission blockers
+## 4. Manual acceptance — Deem must perform on the real device
+
+Automated browser tests use virtual camera/microphone devices and do not prove physical hardware, GPU, or screen-reader operation.
+
+### Start the integrated Qwen build (Windows PowerShell)
+
+From the repository root, use the Python 3.11.9 environment and the current README commands. If the environment already exists, do not recreate it unnecessarily:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements-qwen.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+python -m uvicorn basir_api:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Open `http://127.0.0.1:8000/health`. Confirm the selected model is Qwen, `model_loaded` is true, and BLIP fallback is not active. In a second terminal, activate the same environment and run:
+
+```powershell
+python scripts/check_qwen.py
+```
+
+The script sends the same known red-circle image in English and Arabic and refuses to pass against a BLIP fallback. Save the output and the health response for the handoff. Do not share API keys or the contents of `.env`.
+
+### Physical device checklist
+
+- [ ] Desktop browser: upload a real photograph, ask an English question, ask an Arabic question, then ask a follow-up about the same image.
+- [ ] Confirm the answer is visibly shown and read aloud; interrupt playback and confirm it stops.
+- [ ] Live Vision: grant microphone permission, confirm camera starts OFF, say “افتح لي الكاميرا”, then ask a question; confirm one answer is returned and spoken.
+- [ ] Say “ممكن تطفي الكاميرا؟”; confirm the preview stops. Switch front/rear camera and confirm the preview changes.
+- [ ] End the call; confirm camera and microphone indicators stop. Reopen the call and confirm it starts in the expected privacy-first state.
+- [ ] Mobile Safari/Chrome over HTTPS: repeat camera, microphone, Arabic speech and English speech checks. `localhost` on the laptop is not a valid camera URL on the phone.
+- [ ] Orb V12: verify the actual Blender/GLB asset loads in Welcome and Live Vision; check listening, processing, speaking, error, and idle states. Confirm the old SVG is not being displayed as a substitute.
+- [ ] Keyboard-only: Tab/Shift+Tab, Enter/Space, Escape, and visible focus through onboarding, settings, image upload, question form, and Live Vision controls.
+- [ ] Screen reader: NVDA on Windows or VoiceOver on iPhone/Mac; verify language changes, labels, status announcements, answer reading, and focus after dialogs close.
+- [ ] Capture the browser/device, model name, commit SHA, health response, screenshots, and any failures.
+
+If a step fails, record the exact device/browser, steps, expected result, actual result, and screenshot/log. Do not silently mark it PASS.
+
+## 5. Final submission blockers
 
 1. Obtain Jumanah's final model name, version, settings, and reproducible output evidence.
 2. Obtain Hanan's final backend commit and health/API confirmation.
