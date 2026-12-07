@@ -1,0 +1,51 @@
+name: BASIR Independent QA
+
+on:
+  push:
+    branches:
+      - deem/independent-qa-ci
+  pull_request:
+    branches:
+      - feature/basir-final-release
+      - Frontend2
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: basir-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-and-orb:
+    name: Frontend, Voice Commands and Orb
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Check spoken command routing
+        run: npm run check:commands
+      - name: Check Orb V12 state transitions
+        run: npm run check:orb
+
+  integrated-api:
+    name: Integrated API tests (no model download)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install lightweight test dependencies
+        run: python -m pip install fastapi uvicorn python-multipart pillow python-dotenv httpx pytest
+      - name: Test integrated API contract
+        env:
+          BASIR_LOAD_MODEL: "0"
+        run: python -m pytest tests/test_integrated_api.py -q
