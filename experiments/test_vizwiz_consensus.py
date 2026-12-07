@@ -1,9 +1,11 @@
 """Unit tests for the official-style VizWiz consensus scorer."""
+import json
 import unittest
 
 from score_vizwiz_consensus import (
     normalize_vqa,
     process_punctuation,
+    evaluate_rows,
     score_answer,
 )
 
@@ -28,6 +30,47 @@ class VizWizConsensusTests(unittest.TestCase):
 
     def test_decimal_period_is_preserved(self):
         self.assertEqual(process_punctuation("2.50"), "2.50")
+
+
+    def test_all_match_counts_follow_leave_one_out_rule(self):
+        expected = [0.0, 0.3, 0.6, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        for matching in range(11):
+            with self.subTest(matching=matching):
+                references = ["yes"] * matching + ["no"] * (10 - matching)
+                self.assertAlmostEqual(score_answer("yes", references), expected[matching])
+
+    def test_failed_empty_call_stays_in_overall_denominator(self):
+        references = json.dumps(["yes"] * 10)
+        rows = [
+            {
+                "image": "sample-1.jpg",
+                "answerable": "1",
+                "reference_answers": references,
+                "blip_answer": "yes",
+                "blip_status": "ok",
+                "qwen_answer": "yes",
+                "qwen_status": "success",
+            },
+            {
+                "image": "sample-2.jpg",
+                "answerable": "1",
+                "reference_answers": references,
+                "blip_answer": "",
+                "blip_status": "error",
+                "qwen_answer": "",
+                "qwen_status": "success",
+            },
+        ]
+
+        summary, items = evaluate_rows(rows)
+
+        self.assertEqual(len(items), 2)
+        self.assertEqual(summary["blip"]["overall"]["items"], 2)
+        self.assertEqual(summary["blip"]["overall"]["exact_matches"], 1)
+        self.assertEqual(summary["blip"]["overall"]["vizwiz_consensus_accuracy_percent"], 50.0)
+        self.assertEqual(summary["qwen"]["overall"]["items"], 2)
+        self.assertEqual(summary["qwen"]["overall"]["exact_matches"], 1)
+        self.assertEqual(summary["qwen"]["overall"]["vizwiz_consensus_accuracy_percent"], 50.0)
 
     def test_requires_ten_reference_answers(self):
         with self.assertRaises(ValueError):
