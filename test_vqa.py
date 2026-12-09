@@ -20,7 +20,7 @@ def main():
         help="Question in Arabic or English"
     )
 
-    args = parser.parse_args()
+    parser.add_argument(\n        "--gpu",\n        action="store_true",\n        help="Use the CUDA 4-bit Qwen module (requires an NVIDIA GPU).",\n    )\n\n    args = parser.parse_args()
 
     if not args.image.is_file():
         parser.error(f"Image not found: {args.image}")
@@ -28,7 +28,7 @@ def main():
     if not args.question.strip():
         parser.error("Question cannot be empty")
 
-    from src.vqa_model import answer_question
+    if args.gpu:\n        from src.vqa_model_gpu import answer_question\n    else:\n        from src.vqa_model import answer_question
 
     print("Question:", args.question)
 
