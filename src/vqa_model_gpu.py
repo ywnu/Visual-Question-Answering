@@ -1,180 +1,120 @@
-import torch
+import os
 from pathlib import Path
+
+import torch
 from PIL import Image
-from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
+from transformers import (
+    AutoProcessor,
+    BitsAndBytesConfig,
+    Qwen2_5_VLForConditionalGeneration,
+)
 
 
-# Colab / NVIDIA GPU variant of the VQA implementation.
-# Uses reduced image resolution to limit CUDA out-of-memory failures.
-# Keep src/vqa_model.py unchanged for CPU and existing integrations.
+# CUDA/T4 implementation aligned with the 4-bit configuration used by
+# BASIR's integrated backend/runtime.py. Load this module in a GPU runtime.
 if not torch.cuda.is_available():
-    raise RuntimeError("CUDA GPU required for src.vqa_model_gpu")
+    raise RuntimeError("CUDA GPU required for src/vqa_model_gpu")
 
-# Model configuration
 MODEL_NAME = "Qwen/Qwen2.5-VL-3B-Instruct"
+MAX_PIXELS = int(os.getenv("BASIR_QWEN_MAX_PIXELS", str(256 * 28 * 28)))
+MIN_PIXELS = 64 * 28 * 28
 
-
-# Load processor
 print("Loading Qwen2.5-VL processor...")
 processor = AutoProcessor.from_pretrained(
     MODEL_NAME,
-    min_pixels=256 * 28 * 28,
-    max_pixels=512 * 28 * 28
+    min_pixels=MIN_PIXELS,
+    max_pixels=MAX_PIXELS,
 )
 
+print("Loading Qwen2.5-VL in 4-bit NF4 on CUDA...")
+compute_dtype = torch.float16
+quantization_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",
+    bnb_4bit_use_double_quant=True,
+    bnb_4bit_compute_dtype=compute_dtype,
+)
 
-# Load model
-print("Loading Qwen2.5-VL model...")
 model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
     MODEL_NAME,
-    dtype=torch.float16,
-    device_map="cuda",
-    attn_implementation="eager"
+    torch_dtype=compute_dtype,
+    quantization_config=quantization_config,
+    device_map={"": 0},
+    attn_implementation="sdpa",
 )
-
 model.eval()
 
 
 def answer_question(image, question):
     """
-    Answer visual questions in Arabic or English on a CUDA GPU.
+    Answer a visual question in Arabic or English using Qwen2.5-VL.
 
     Args:
         image: Image file path or PIL Image.
-        question: A question in Arabic or English.
+        question: Non-empty question in Arabic or English.
 
     Returns:
-        str: Generated answer in the question's language.
+        str: Generated answer.
     """
-
-    # --------------------------------
-    # 1. Validate the question
-    # --------------------------------
-
     if not isinstance(question, str) or not question.strip():
         raise ValueError("question must be a non-empty string")
 
     question = question.strip()
 
-    # --------------------------------
-    # 2. Load and prepare the image
-    # --------------------------------
-
     if isinstance(image, (str, Path)):
-        with Image.open(image) as img:
-            image = img.convert("RGB")
-
+        with Image.open(image) as source:
+            image = source.convert("RGB")
     elif isinstance(image, Image.Image):
         image = image.convert("RGB")
-
     else:
         raise TypeError("image must be a file path or PIL Image")
 
-    # --------------------------------
-    # 3. Detect question language
-    # --------------------------------
-
-    is_arabic = any(
-        "\u0600" <= char <= "\u06FF"
-        for char in question
+    is_arabic = any("\\u0600" <= char <= "\\u06ff" for char in question)
+    language_instruction = (
+        "Respond in natural Arabic only."
+        if is_arabic
+        else "Respond in English only."
     )
 
-    if is_arabic:
-        language_instruction = (
-            "You must answer only in Arabic. "
-            "Use clear and natural Arabic."
-        )
-    else:
-        language_instruction = (
-            "You must answer only in English."
-        )
-
-    # --------------------------------
-    # 4. Prepare model messages
-    # --------------------------------
+    system_instruction = (
+        "You are Basir, a visual question answering assistant for blind and "
+        "visually impaired users. Answer only from visible evidence in the image. "
+        "Carefully inspect the image. Identify objects, text, numbers, and "
+        "quantities accurately. Do not guess or invent details. If something "
+        "cannot be identified confidently, explicitly say that you are unsure. "
+        "Keep the answer concise and directly relevant. "
+        + language_instruction
+    )
 
     messages = [
         {
             "role": "system",
-            "content": (
-                "You are a visual question answering assistant "
-                "designed for blind and visually impaired users. "
-
-                "Answer questions using only information "
-                "that is visible in the provided image. "
-
-                "Identify objects accurately and specifically. "
-
-                "Do not invent objects, colors, text, "
-                "or details that are not visible. "
-
-                "If you cannot identify something confidently, "
-                "say that you are unsure. "
-
-                "Keep your answers short, clear, "
-                "and directly related to the question. "
-
-                + language_instruction
-            )
+            "content": [{"type": "text", "text": system_instruction}],
         },
         {
             "role": "user",
             "content": [
-                {
-                    "type": "image",
-                    "image": image
-                },
-                {
-                    "type": "text",
-                    "text": question
-                }
-            ]
-        }
+                {"type": "image", "image": image},
+                {"type": "text", "text": question},
+            ],
+        },
     ]
-
-    # --------------------------------
-    # 5. Process inputs
-    # --------------------------------
-
-    # Qwen chat-template compatibility: system messages need typed content.
-    for message in messages:
-        if isinstance(message["content"], str):
-            message["content"] = [
-                {"type": "text", "text": message["content"]}
-            ]
 
     inputs = processor.apply_chat_template(
         messages,
         tokenize=True,
         add_generation_prompt=True,
         return_dict=True,
-        return_tensors="pt"
-    )
-
-    # --------------------------------
-    # 6. Generate answer
-    # --------------------------------
-
-    inputs = inputs.to("cuda")
+        return_tensors="pt",
+    ).to("cuda")
 
     with torch.inference_mode():
         generated_ids = model.generate(
             **inputs,
-            max_new_tokens=80,
-            do_sample=False
+            max_new_tokens=96,
+            do_sample=False,
         )
 
-    # --------------------------------
-    # 7. Decode generated answer
-    # --------------------------------
-
-    answer_ids = generated_ids[0][
-        inputs["input_ids"].shape[-1]:
-    ]
-
-    answer = processor.decode(
-        answer_ids,
-        skip_special_tokens=True
-    )
-
+    answer_ids = generated_ids[0][inputs["input_ids"].shape[-1]:]
+    answer = processor.decode(answer_ids, skip_special_tokens=True)
     return answer.strip()
