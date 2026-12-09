@@ -19,7 +19,7 @@ The standalone GPU implementation is in `src/vqa_model_gpu.py`. It loads the pre
 5. **Inference:** place processed inputs on CUDA and generate the completion without sampling.
 6. **Postprocessing:** remove the input prompt tokens from the generated sequence, decode the answer, and return a stripped Python string using the interface `answer_question(image, question) -> str`.
 
-The implemented standalone GPU configuration uses **FP16**, `attn_implementation="eager"`, `max_new_tokens=80`, `do_sample=False`, `min_pixels=256×28×28`, and `max_pixels=512×28×28`. In the earlier 100-question evaluation, image settings changed between runs to recover from memory errors, so its aggregate timing is **not** a uniform-configuration benchmark.
+The current standalone GPU module is configured to match the integrated Colab T4 runtime: **4-bit NF4 quantization** with double quantization, FP16 compute, `attn_implementation="sdpa"`, `max_new_tokens=96`, `do_sample=False`, `min_pixels=64×28×28`, and `max_pixels=200704` by default. The integrated runtime successfully loaded this configuration on a Tesla T4. The standalone `qwen_api.py` path must still be smoke-tested after this module update before the PR is merged. The historical 100-question evaluation below used earlier FP16/mixed-resolution runs; it is **not** a benchmark of the current 4-bit module.
 
 ## GPU testing and experimental evaluation
 
