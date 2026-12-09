@@ -49,9 +49,14 @@ def check(url, browser_name, captures, axe_path):
     with sync_playwright() as playwright:
         browser_type = getattr(playwright, browser_name)
         executable = os.getenv("BASIR_TEST_CHROMIUM") if browser_name == "chromium" else None
-        browser = browser_type.launch(executable_path=executable)
+        browser = browser_type.launch(
+            executable_path=executable,
+            args=["--no-sandbox", "--use-fake-device-for-media-stream=device-count=2",
+                  "--use-fake-ui-for-media-stream"],
+        )
         page = browser.new_page(viewport={"width": 390, "height": 844},
                                 reduced_motion="reduce", bypass_csp=bool(axe_path))
+        page.context.grant_permissions(["camera", "microphone"])
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
@@ -95,10 +100,9 @@ def check(url, browser_name, captures, axe_path):
 
         # Exercise Live Vision controls with browser-owned media APIs mocked.
         page.evaluate("""() => {
-          Object.defineProperty(navigator, 'mediaDevices', {
-            configurable: true,
-            value: { getUserMedia: async () => new MediaStream() }
-          });
+          // Use Chromium's virtual camera/microphone tracks; stub only the
+          // audio-level meter and speech-recognition events for deterministic UI checks.
+          window.BasirMicMeter = () => () => {};
           HTMLMediaElement.prototype.play = () => Promise.resolve();
           window.SpeechRecognition = class {
             start() { this.onstart?.(); }
@@ -108,8 +112,12 @@ def check(url, browser_name, captures, axe_path):
         }""")
         page.locator("#startLiveVision").click()
         expect(page.locator("#liveVisionDialog")).to_have_js_property("open", True)
-        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
+        # Privacy-first startup: microphone can listen for voice commands while
+        # camera remains off until the user explicitly enables it.
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "false")
         expect(page.locator("#liveMicToggle")).to_have_attribute("aria-pressed", "true")
+        page.locator("#liveCameraToggle").click()
+        expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#liveFlipCamera").click()
         expect(page.locator("#liveCameraToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#liveMicToggle").click()

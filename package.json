@@ -1,13 +1,15 @@
 {
-    "name":  "basir-integration",
-    "version":  "3.0.0",
-    "private":  true,
-    "type":  "module",
-    "scripts":  {
-                    "dev":  "python scripts/preview.py",
-                    "check":  "node --check frontend/script.js \u0026\u0026 node --check frontend/choices.js \u0026\u0026 node --check frontend/speech.js \u0026\u0026 node --check frontend/i18n.js",
-                    "test":  "python -m pytest tests -q",
-                    "check:commands":  "node scripts/check_live_command_patterns.mjs",
-                    "check:orb":  "node scripts/check_orb_motion.mjs"
-                }
+  "name": "basir-integration",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python scripts/preview.py",
+    "check": "node --check frontend/script.js && node --check frontend/choices.js && node --check frontend/speech.js && node --check frontend/i18n.js && node --check frontend/orb-runtime.js && node --check frontend/orb-controller.js && node --check frontend/live-audio.js",
+    "test": "python -m pytest tests -q",
+    "test:integration": "python -m pytest tests/test_integrated_api.py -q",
+    "check:commands": "node scripts/check_live_command_patterns.mjs",
+    "check:orb": "node scripts/check_orb_motion.mjs",
+    "check:all": "npm run check && npm run check:commands && npm run check:orb"
+  }
 }
