@@ -60,7 +60,7 @@ window.BasirSpeech = class {
     const lang = language || prefs.language;
     const spoken = text.replace(
       /\bBasir\b/gi,
-      lang === "ar" ? "بَصِير" : "Baseer",
+      lang === "ar" ? "\u0628\u064e\u0635\u064a\u0631" : "Bah-seer",
     );
     const key = lang + "_" + prefs.voice;
     if (this.voiceAvailability[key]) {

@@ -50,15 +50,15 @@ def prepare_text(text: str, language: str) -> str:
 
     if language == "ar":
         text = re.sub(
-            r"\b(?:Basir|Baseer)\b",
-            "بَصِير",
+            r"\b(?:Basir|Baseer|Basseer)\b",
+            "\u0628\u064e\u0635\u064a\u0631",
             text,
             flags=re.IGNORECASE,
         )
     else:
         text = re.sub(
             r"\bBasir\b",
-            "Baseer",
+            "Bah-seer",
             text,
             flags=re.IGNORECASE,
         )
