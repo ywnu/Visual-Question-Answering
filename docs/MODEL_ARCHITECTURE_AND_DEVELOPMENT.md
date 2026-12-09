@@ -1,6 +1,6 @@
 # Model Architecture & Development — Basir
 
-**Report-ready section | Owner: Jumanah | Updated: 7 December 2026**
+**Report-ready section | Owner: Jumanah | Updated: 9 December 2026**
 
 ## Model selection and architecture
 
@@ -31,7 +31,7 @@ Additional Arabic spot checks used a chart screenshot and a terminal screenshot,
 
 ## API and integration status
 
-A standalone GPU FastAPI adapter, `qwen_api.py`, exposes `GET /health` and `POST /ask`. A **real, unmocked** Qwen model was loaded through the FastAPI lifespan using `with TestClient(app)` on the T4. Health returned HTTP 200 with `model_loaded=true` and `device="cuda"`. A POST request containing a **synthetic blue PNG** and an Arabic question returned HTTP 200 with the model answer `اللون الأزرق`. This test established the **standalone adapter** only; it did not test the original BLIP backend and did not use a real-world photograph through the standalone API.
+A standalone GPU FastAPI adapter, `qwen_api.py`, exposes `GET /health` and `POST /ask`. The previously recorded **FP16 version** of this adapter loaded a real, unmocked Qwen model through the FastAPI lifespan on a T4. Health returned HTTP 200 with `model_loaded=true` and `device="cuda"`; a synthetic blue PNG with an Arabic question returned `اللون الأزرق`. This is historical evidence for the earlier FP16 version only. The current PR updates `src/vqa_model_gpu.py` to 4-bit NF4 to match the integrated T4 runtime; the updated standalone adapter still requires a fresh smoke test. Neither test alone establishes full website acceptance.
 
 A separate integration branch (`feature/final-integration`) later added a single-model runtime connecting a website to Qwen or BLIP. Its documented local browser/API check used **Qwen on CPU with BF16**, not the original T4 FP16 setup, and correctly answered English and Arabic questions about a generated red-circle image. The website's GPU deployment, real-photo end-to-end inference, mobile HTTPS, and microphone/voice behavior should not be claimed as verified by the standalone Colab or CPU checks.
 
