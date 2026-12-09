@@ -33,6 +33,14 @@ answer = answer_question("path/to/image.jpg", "ما الشيء الموجود ف
 print(answer)
 ```
 
+Or run the CLI smoke test after cloning this branch:
+
+```bash
+python test_vqa.py --gpu path/to/image.jpg "ما الشيء الموجود في الصورة؟"
+```
+
+For the standalone API smoke test, run `python -m uvicorn qwen_api:app --host 127.0.0.1 --port 8001`, then verify `GET /health` and `POST /ask` with a real image in Arabic and English.
+
 The current standalone GPU module is configured to mirror the integrated T4 runtime: CUDA, 4-bit NF4 quantization with double quantization, FP16 compute, SDPA attention, `min_pixels=64*28*28`, `max_pixels=200704` by default, `max_new_tokens=96`, and deterministic decoding (`do_sample=False`). The historical 100-item evaluation below used earlier FP16/mixed-resolution runs and must not be described as a 4-bit benchmark. The implementation validates the image and question, constructs an Arabic/English image+text chat prompt, runs inference, and returns a `str`.
 
 **Environment reproducibility note:** the post-evaluation T4 smoke test recorded Transformers 4.57.6; versions in the standalone `requirements.txt` may differ from that observed test and are not a guarantee of exact Colab reproducibility. Use the recorded environment details in the Week 12 report; capture a fresh `pip freeze` and GPU name for any final formal rerun.
