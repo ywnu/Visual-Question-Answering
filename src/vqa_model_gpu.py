@@ -69,7 +69,7 @@ def answer_question(image, question):
     else:
         raise TypeError("image must be a file path or PIL Image")
 
-    is_arabic = any("\\u0600" <= char <= "\\u06ff" for char in question)
+    is_arabic = any(chr(0x0600) <= char <= chr(0x06FF) for char in question)
     language_instruction = (
         "Respond in natural Arabic only."
         if is_arabic
