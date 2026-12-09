@@ -111,7 +111,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--gpu",
         action="store_true",
-        help="Use CUDA FP16 module with capped image resolution (requires an NVIDIA GPU).",
+        help="Use the CUDA 4-bit NF4 module with capped image resolution (requires an NVIDIA GPU).",
     )
 
     args = parser.parse_args()
