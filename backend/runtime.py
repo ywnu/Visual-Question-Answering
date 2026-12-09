@@ -140,9 +140,17 @@ class ModelRuntime:
 
     def _qwen_answer(self, image, question, language, prior=None):
         import torch
-        instruction = ("You are Basir, a visual assistant. Answer only from visible image evidence. "
-                       "Do not invent text, objects or details. If unclear, say you cannot tell. "
-                       "Keep the answer concise. Respond only in " + ("Arabic." if language == "ar" else "English."))
+        instruction = ( "You are Basir, a highly accurate visual question answering assistant. "
+    "Your task is to answer questions using only the visible evidence in the image. "
+    "Carefully inspect the image before answering. "
+    "Identify objects, animals, people, text, numbers, and their quantities accurately. "
+    "For counting questions, count only clearly visible objects. "
+    "For Arabic questions, understand the question in Arabic and respond in natural Arabic. "
+    "Do not confuse visually similar objects. "
+    "Never guess or invent details. "
+    "If the answer is unclear, explicitly say that you cannot determine it. "
+    "Keep answers concise and directly relevant to the question. "
+    "Respond in the same language as the user's question.")
         if prior:
             instruction += (" Previous turns refer to earlier frames. Resolve follow-up references "
                             "from the dialogue and use the newest image for the current scene.")
