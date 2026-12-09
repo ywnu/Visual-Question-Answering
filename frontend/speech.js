@@ -167,10 +167,7 @@ window.BasirSpeech = class {
         started = true;
         clearTimeout(this.watchdog);
         this.onState(true);
-        this.onLevel(0.35);
-      };
-      utterance.onboundary = () => {
-        if (token === this.token) this.onLevel(0.45);
+        this.onLevel(0);
       };
       utterance.onpause = () => { if (token === this.token) this.onState(false); };
       utterance.onresume = () => { if (token === this.token) this.onState(true); };
@@ -203,22 +200,23 @@ window.BasirSpeech = class {
       this.ctx.resume().catch(() => {});
       const src = this.ctx.createMediaElementSource(audio);
       const analyzer = this.ctx.createAnalyser();
-      analyzer.fftSize = 256;
+      analyzer.fftSize = 512;
       src.connect(analyzer);
       analyzer.connect(this.ctx.destination);
       this.disconnectAnalyzer = () => { src.disconnect(); analyzer.disconnect(); };
-      const samples = new Uint8Array(analyzer.frequencyBinCount);
+      const samples = new Float32Array(analyzer.fftSize);
       const draw = () => {
-        if (audio.paused || audio.ended) {
-          return;
-        }
-        analyzer.getByteFrequencyData(samples);
-        this.onLevel(samples.reduce((a, b) => a + b, 0) / samples.length / 128);
+        if (audio.paused || audio.ended) return;
+        analyzer.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+        const rms = Math.sqrt(energy / samples.length);
+        this.onLevel(Math.min(1, rms * 5.5));
         this.frame = requestAnimationFrame(draw);
       };
       draw();
     } catch {
-      this.onLevel(0.35);
+      this.onLevel(0);
     }
   }
 };

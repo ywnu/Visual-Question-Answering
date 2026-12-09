@@ -15,11 +15,13 @@
     <link rel="icon" href="/assets/basir-eye-icon.png" type="image/png" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/settings.css" />
+
     <script src="/i18n.js" defer></script>
     <script src="/speech.js" defer></script>
     <script src="/choices.js" defer></script>
     <script src="/live-audio.js" defer></script>
     <script src="/script.js" defer></script>
+    <script type="module" src="/orb-runtime.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main" data-i18n="skip"
@@ -295,6 +297,7 @@
                 <div class="orb-halo"></div>
                 <div class="orb-ripple one"></div>
                 <div class="orb-ripple two"></div>
+                <canvas id="basirOrbCanvas" class="basir-orb-canvas" aria-hidden="true" hidden></canvas>
                 <img class="orb" id="orb" src="/assets/voice-orb.svg" width="210" height="210" alt="" />
                 <div class="orb-shadow"></div>
               </div>
@@ -680,6 +683,7 @@
     </dialog>
     <dialog id="liveVisionDialog" class="live-vision-dialog" aria-labelledby="liveVisionTitle">
       <div class="live-vision-header">
+        <div class="live-orb-art" aria-hidden="true"><img src="/assets/voice-orb.svg" alt="" width="85" height="85"></div>
         <div>
           <p class="eyebrow" data-i18n="liveVisionEyebrow">رؤية مباشرة</p>
           <h2 id="liveVisionTitle" data-i18n="liveVisionTitle">أنا معك، أرني ما حولك.</h2>
@@ -712,17 +716,17 @@
         </section>
       </div>
       <div class="live-controls" role="group" data-i18n-label="liveControls">
-        <button type="button" id="liveCameraToggle" class="live-control" aria-pressed="true">
+        <button type="button" id="liveCameraToggle" class="live-control" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
-          <span id="liveCameraLabel" data-i18n="liveTurnCameraOff">إيقاف الكاميرا</span>
+          <span id="liveCameraLabel" data-i18n="liveTurnCameraOn">تشغيل الكاميرا</span>
         </button>
         <button type="button" id="liveFlipCamera" class="live-control" data-label="liveFlipCamera">
           <svg class="icon" aria-hidden="true"><use href="#i-switch-camera"/></svg>
           <span data-i18n="liveFlipCamera">تبديل الكاميرا</span>
         </button>
-        <button type="button" id="liveMicToggle" class="live-control" aria-pressed="true">
+        <button type="button" id="liveMicToggle" class="live-control" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>
-          <span id="liveMicLabel" data-i18n="liveMuteMic">إيقاف الميكروفون</span>
+          <span id="liveMicLabel" data-i18n="liveUnmuteMic">تشغيل الميكروفون</span>
         </button>
         <button type="button" id="liveEndCall" class="live-control live-end-call">
           <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>

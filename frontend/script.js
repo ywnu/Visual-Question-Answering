@@ -74,6 +74,7 @@
     returnFocus: null,
     healthTimer: 0,
   };
+  const liveFaults = new Set();
   const t = (key) => window.BASIR_I18N[prefs.language][key] || key;
   function save() {
     try {
@@ -95,6 +96,7 @@
     else rotationFrame = previousFrame = velocity = 0;
   }
   function updateOrbMotion(value) {
+    window.BasirOrb?.setReducedMotion(prefs.motion || motionPreference.matches || document.hidden);
     if (prefs.motion || motionPreference.matches || document.hidden) {
       cancelAnimationFrame(rotationFrame);
       rotationFrame = previousFrame = velocity = targetVelocity = 0;
@@ -109,7 +111,9 @@
     renderState();
   }
   function renderState() {
-    const value = state.listening || state.liveListening
+    const value = (state.liveActive && liveFaults.size) || state.baseState === "error"
+      ? "error"
+      : state.listening || state.liveListening
       ? "listening"
       : state.speaking
         ? "speaking"
@@ -117,6 +121,7 @@
     $("voiceCard").dataset.state = value;
     $("voiceCard").toggleAttribute("data-processing", state.baseState === "processing");
     updateOrbMotion(value);
+    window.BasirOrb?.setState(value === "success" ? "idle" : value);
     $("stateBadge").textContent = t(value);
     $("voiceButton").setAttribute("aria-pressed", String(state.listening || state.liveListening));
     $("voiceButton").setAttribute(
@@ -128,6 +133,7 @@
     );
     $("voiceButton").disabled = state.baseState === "processing";
   }
+  window.addEventListener("basir-orb-ready", renderState);
   const speech = new BasirSpeech({
     getPrefs: () => prefs,
     onState: (value) => {
@@ -143,8 +149,10 @@
       }
       renderState();
     },
-    onLevel: (value) =>
-      $("voiceCard").style.setProperty("--audio-level", String(value)),
+    onLevel: (value) => {
+      $("voiceCard").style.setProperty("--audio-level", String(value));
+      window.BasirOrb?.setSpeechLevel(value);
+    },
     onNotice: (key) => {
       if (state.liveActive) { setLiveStatus(t(key)); return; }
       if ($("welcomeDialog").open) $("welcomeAudioStatus").textContent = t(key);
@@ -175,6 +183,7 @@
       "timeout",
     ].includes(key);
     if (error) setState("error");
+    else if (state.baseState === "error") setState("idle");
     if (prefs.screenReader || !prefs.guidance || !speak)
       announce(t(key), error);
     if (speak && !state.listening && !state.liveListening) speech.speak(t(key));
@@ -253,6 +262,7 @@
       rec.abort();
     }
     state.listening = false;
+    window.BasirOrb?.stopMicMeter();
     renderState();
   }
   function changePreference(key, value) {
@@ -295,7 +305,7 @@
     closeSettings();
     speech.stop();
     $("welcomeAudioStatus").textContent = "";
-    $("welcomeDialog").showModal();
+    if (!$("welcomeDialog").open) $("welcomeDialog").showModal();
     BasirChoices.focus("welcomeLanguage");
   }
   function completeWelcome() {
@@ -588,7 +598,9 @@
       notify("voiceUnsupported", { error: true });
       return;
     }
-    const rec = new Recognition();
+    let rec;
+    try { rec = new Recognition(); }
+    catch { notify("voiceError", { error: true }); return; }
     state.recognition = rec;
     rec.lang = prefs.language === "ar" ? "ar-SA" : "en-US";
     rec.interimResults = true;
@@ -600,6 +612,7 @@
       if (state.recognition !== rec) return;
       state.listening = true;
       setState("idle");
+      void window.BasirOrb?.startMicMeter();
       announce(t("listening"));
     };
     rec.onresult = (event) => {
@@ -615,6 +628,7 @@
       if (state.recognition !== rec) return;
       failed = true;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       const key =
         event.error === "not-allowed" || event.error === "service-not-allowed"
           ? "voiceDenied"
@@ -629,6 +643,7 @@
       if (state.recognition !== rec) return;
       state.recognition = null;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       renderState();
       if (final) {
         notify("voiceCaptured");
@@ -643,6 +658,7 @@
     } catch {
       state.recognition = null;
       state.listening = false;
+      window.BasirOrb?.stopMicMeter();
       notify("voiceError", { error: true });
     }
   });
@@ -663,6 +679,11 @@
 
   // Live Vision reuses the existing /ask and /tts endpoints. The camera stays
   // local; one current frame is submitted only after a spoken question ends.
+  function liveFault(source, active) {
+    if (active) liveFaults.add(source);
+    else liveFaults.delete(source);
+    renderState();
+  }
   function setLiveStatus(message) {
     $("liveCallStatus").textContent = message;
   }
@@ -683,6 +704,7 @@
   function releaseLiveMic() {
     state.liveMeterStop?.();
     state.liveMeterStop = null;
+    window.BasirOrb?.setLiveMicLevel(0);
     state.liveMicToken++;
     state.liveRecognitionRetries = 0;
     state.liveMicEnabled = false;
@@ -703,7 +725,10 @@
         return;
       }
       state.liveMicStream = stream;
+      const audioTrack = stream.getAudioTracks()[0];
+      if (!audioTrack) throw new Error("Missing microphone track");
       state.liveMeterStop = BasirMicMeter(stream, level => {
+        window.BasirOrb?.setLiveMicLevel(level * 5.5);
         const now = performance.now();
         if (level > .035) state.liveLastSound = now;
         if (state.liveListening) $("liveVisionDialog").style.setProperty("--mic-level", Math.min(1, level * 5));
@@ -713,16 +738,19 @@
         if (state.liveLoudSamples >= 3) interruptLiveSpeech();
       });
       state.liveMicEnabled = true;
-      stream.getAudioTracks()[0].addEventListener("ended", () => {
+      audioTrack.addEventListener("ended", () => {
         if (state.liveMicStream !== stream) return;
         releaseLiveMic();
+        liveFault("mic", true);
         setLiveStatus(t("liveMicPaused"));
       }, { once: true });
       updateLiveControls();
       startLiveRecognition();
     } catch (error) {
-      if (state.liveActive && token === state.liveMicToken)
-        setLiveStatus(t(error.name === "NotAllowedError" ? "liveMicDenied" : "voiceError"));
+      if (!state.liveActive || token !== state.liveMicToken) return;
+      releaseLiveMic();
+      liveFault("mic", true);
+      setLiveStatus(t(error.name === "NotAllowedError" ? "liveMicDenied" : "voiceError"));
     }
   }
   function stopLiveCamera() {
@@ -737,6 +765,7 @@
   }
   async function openLiveCamera(facingMode, switchFrom) {
     if (!state.liveActive || !navigator.mediaDevices?.getUserMedia || !isSecureContext) {
+      liveFault("camera", true);
       setLiveStatus(t("cameraUnavailable"));
       return false;
     }
@@ -776,6 +805,7 @@
           $("liveVideo").srcObject = null;
           stopLiveRecognition();
           updateLiveControls();
+          liveFault("camera", true);
           setLiveStatus(t("cameraError"));
           scheduleListening();
         }, { once: true });
@@ -784,6 +814,7 @@
       await $("liveVideo").play();
       if (token !== state.liveCameraToken || !state.liveActive) return false;
       updateLiveControls();
+      liveFault("camera", false);
       setLiveStatus(t("liveReady"));
       return true;
     } catch (error) {
@@ -800,6 +831,7 @@
         : error.name === "NotFoundError"
           ? "cameraMissing"
           : "cameraError";
+      liveFault("camera", true);
       setLiveStatus(t(key));
       return false;
     } finally {
@@ -858,6 +890,7 @@
   function retryLiveRecognition() {
     stopLiveRecognition();
     if (!canListenInCall()) return;
+    liveFault("mic", true);
     const delay = recognitionRetryDelays[state.liveRecognitionRetries];
     if (delay === undefined) {
       releaseLiveMic();
@@ -873,6 +906,7 @@
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition || !isSecureContext) {
       releaseLiveMic();
+      liveFault("mic", true);
       setLiveStatus(t("liveMicUnsupported"));
       return;
     }
@@ -881,6 +915,7 @@
       rec = new Recognition();
     } catch {
       releaseLiveMic();
+      liveFault("mic", true);
       setLiveStatus(t("voiceError"));
       return;
     }
@@ -895,7 +930,7 @@
       state.liveRecognitionStartTimer = 0;
       listeningFrom = performance.now();
       state.liveListening = true;
-      renderState();
+      liveFault("mic", false);
       setLiveStatus(t("liveListening"));
       resumeIdleReminder();
     };
@@ -946,6 +981,7 @@
       } else {
         releaseLiveMic();
         const denied = error === "not-allowed" || error === "service-not-allowed";
+        liveFault("mic", true);
         setLiveStatus(t(denied ? "liveMicDenied" : "voiceError"));
       }
     };
@@ -965,6 +1001,7 @@
       } else {
         releaseLiveMic();
         const denied = error.name === "NotAllowedError" || error.name === "SecurityError";
+        liveFault("mic", true);
         setLiveStatus(t(denied ? "liveMicDenied" : "voiceError"));
       }
     }
@@ -973,7 +1010,7 @@
     cameraOn: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:شغل|شغلي|افتح|افتحي|تشغيل) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn on|switch on|open|enable|start) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera on)$/,
     cameraOff: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:طف|طفي|تطفي|اطف|اطفي|اطفئ|اطفئي|وقف|وقفي|توقف|توقفي|اوقف|اوقفي|ايقاف|قفل|قفلي|اقفل|اقفلي|سكر|سكري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:turn off|switch off|close|disable|stop) (?:the |my )?(?:camera|video)|(?:(?:turn|switch) )?(?:the |my )?camera off)$/,
     cameraFlip: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:بدل|بدلي|تبديل|قلب|اقلب|اقلبي|حول|حولي|غير|غيري) (?:لي )?(?:ال)?(?:كام(?:ير[اه]|ر[اه])?|كميرا)|(?:flip|switch|swap) (?:the |my )?cameras?)$/,
-    endCall: /^(?:(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?)(?:انه|انهي|انهاء|سكر|سكري|قفل|قفلي|اقفل|اقفلي|اقطع|اقطعي) (?:المكالمه|الاتصال|الخط)|(?:end|finish) (?:the |this )?call|hang up)$/,
+    endCall: /^(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك |ابي |ابغى |ودي )?(?:(?:طيب )?خلاص |يلا |بس )?(?:انه|انهي|انهاء|انهيها|سكر|سكري|قفل|قفلي|اقفل|اقفلي|اقطع|اقطعي|وقف|وقفي|اوقف|اوقفي) (?:لي )?(?:المكالمه|الاتصال|الخط)|(?:(?:طيب )?خلاص |يلا |بس )?(?:انهي|انه|انهاء|سكر|سكري|قفل|قفلي|اقفل|اقفلي)(?: (?:المكالمه|الاتصال|الخط))?|(?:end|finish|close|stop) (?:the |this )?call|hang up|end call)$/u,
     muteMic: /^(?:(?:ممكن |تقدر(?:ين)? |ابيك |ابي منك )?اكتم (?:الميكروفون|المايك)|(?:could you |can you )?mute (?:the |my )?(?:microphone|mic))$/,
   };
   function matchLiveCommand(text) {
@@ -1109,6 +1146,7 @@
       return;
     }
     if (state.livePlayback) interruptLiveSpeech();
+    liveFault("question", false);
     const started = performance.now();
     state.liveBusy = true;
     updateLiveControls();
@@ -1186,6 +1224,7 @@
       await speakInCall(item.answer, answerLanguage);
     } catch (error) {
       if (!state.liveActive || state.liveRequest !== controller) return;
+      liveFault("question", true);
       if (controller.signal.reason === "timeout") { setLiveStatus(t("timeout")); return; }
       const key = error.message === "liveCameraOff" ? "liveNoCameraFrame" :
         window.BASIR_I18N.en[error.message] ? error.message : "liveQuestionError";
@@ -1213,6 +1252,8 @@
     speech.stop();
     stopRecognition();
     stopCamera();
+    liveFaults.clear();
+    setState("idle");
     state.liveActive = true;
     state.liveStarted++;
     state.liveTurns = [];
@@ -1229,12 +1270,13 @@
     $("liveVisionDialog").showModal();
     updateLiveControls();
     const guide = speakInCall(t("liveStartGuide"), prefs.language, true);
-    await Promise.all([openLiveCamera(state.liveFacing), acquireLiveMic(), guide]);
+    await Promise.all([acquireLiveMic(), guide]);
     if (state.liveActive && state.liveStarted === call) scheduleListening();
   }
   function endLiveCall(restoreFocus = true) {
     if (!state.liveActive && !$("liveVisionDialog").open) return;
     state.liveActive = false;
+    liveFaults.clear();
     state.livePlayback = 0;
     state.liveVoiceEpoch++;
     state.liveTurns = [];
