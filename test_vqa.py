@@ -11,16 +11,22 @@ def main():
     parser.add_argument(
         "image",
         type=Path,
-        help="Path to the image"
+        help="Path to the image",
     )
 
     parser.add_argument(
         "question",
         type=str,
-        help="Question in Arabic or English"
+        help="Question in Arabic or English",
     )
 
-    parser.add_argument(\n        "--gpu",\n        action="store_true",\n        help="Use the CUDA 4-bit Qwen module (requires an NVIDIA GPU).",\n    )\n\n    args = parser.parse_args()
+    parser.add_argument(
+        "--gpu",
+        action="store_true",
+        help="Use the CUDA 4-bit Qwen module (requires an NVIDIA GPU).",
+    )
+
+    args = parser.parse_args()
 
     if not args.image.is_file():
         parser.error(f"Image not found: {args.image}")
@@ -28,17 +34,15 @@ def main():
     if not args.question.strip():
         parser.error("Question cannot be empty")
 
-    if args.gpu:\n        from src.vqa_model_gpu import answer_question\n    else:\n        from src.vqa_model import answer_question
+    if args.gpu:
+        from src.vqa_model_gpu import answer_question
+    else:
+        from src.vqa_model import answer_question
 
     print("Question:", args.question)
 
     start = time.perf_counter()
-
-    answer = answer_question(
-        args.image,
-        args.question
-    )
-
+    answer = answer_question(args.image, args.question)
     elapsed = time.perf_counter() - start
 
     print("Answer:", answer)
