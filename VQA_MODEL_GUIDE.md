@@ -25,7 +25,7 @@ Qwen was selected as a candidate because the application requires Arabic as well
 
 ## Standalone GPU implementation
 
-The verified standalone GPU implementation is:
+The current standalone GPU implementation is:
 
 ```python
 from src.vqa_model_gpu import answer_question
@@ -47,7 +47,7 @@ The five later Arabic spot checks demonstrated one accurate English-title transc
 
 ## Verified API test — standalone only
 
-The `qwen_api.py` adapter was tested on Colab Tesla T4 with `with TestClient(app) as client`, enabling the FastAPI lifespan to load the **real Qwen model** (no Mock). Observed responses:
+The original FP16 version of the `qwen_api.py` adapter was tested on Colab Tesla T4 with `with TestClient(app) as client`, enabling the FastAPI lifespan to load the **real Qwen model** (no Mock). That historical test is not a validation of the updated 4-bit implementation. The standalone adapter must be re-tested after the 4-bit change. Historical observed responses:
 
 - `GET /health`: HTTP 200; `model_loaded=true`, `model=Qwen/Qwen2.5-VL-3B-Instruct`, `device=cuda`.
 - `POST /ask`: HTTP 200, question `ما لون الصورة؟ أجب بكلمة عربية واحدة.` with a **programmatically generated 448×448 solid-blue PNG**; result `اللون الأزرق`, `model_connected=true`.
